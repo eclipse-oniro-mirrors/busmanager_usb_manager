@@ -392,8 +392,6 @@ private:
     void RegisterExclusiveCallback(const std::string &key, uint8_t busNum, uint8_t devAddr, uint8_t interfaceid,
         uint32_t tokenId, const sptr<IClaimExclusiveCallback> &cb, bool isRepeat);
     void RollbackExclusiveReserve(const std::string &key, uint32_t tokenId, bool isRepeat);
-    void RegisterExclusiveCallbackLocked(const std::string &key, uint32_t tokenId,
-        const sptr<IClaimExclusiveCallback> &cb, const sptr<ClaimDeathRecipient> &recipient, bool isRepeat);
     std::mutex claimMutex_;
     std::map<std::string, ClaimInterfaceState> claimStateMap_;
 #endif // USB_MANAGER_FEATURE_HOST
