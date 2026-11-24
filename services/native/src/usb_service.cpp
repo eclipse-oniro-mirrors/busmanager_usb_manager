@@ -1094,6 +1094,11 @@ int32_t UsbService::ClaimInterfaceExclusive(uint8_t busNum, uint8_t devAddr, uin
     }
     uint32_t tokenId = IPCSkeleton::GetCallingTokenID();
     std::string key = MakeClaimKey(busNum, devAddr, interfaceid);
+
+    // Phase 1: check and reserve the exclusive owner atomically under claimMutex_.
+    // Writing exclusiveOwner ahead of the HDI claim turns any concurrent normal
+    // claim into "normal after exclusive" (the allowed order) and rejects a second
+    // concurrent exclusive claim while the first one is still in flight.
     bool isRepeat = false;
     {
         std::lock_guard<std::mutex> guard(claimMutex_);
@@ -1107,12 +1112,49 @@ int32_t UsbService::ClaimInterfaceExclusive(uint8_t busNum, uint8_t devAddr, uin
                 return UEC_INTERFACE_BUSY;
             }
         }
+        if (!isRepeat) {
+            claimStateMap_[key].exclusiveOwner = tokenId;
+        }
     }
+
+    // Phase 2: claim the real hardware via HDI without holding claimMutex_.
     int32_t ret = usbHostManager_->ClaimInterface(busNum, devAddr, interfaceid, force);
     if (ret != UEC_OK) {
+        RollbackExclusiveReserve(key, tokenId, isRepeat);
         return ret;
     }
-    RegisterExclusiveCallback(key, busNum, devAddr, interfaceid, tokenId, cb, isRepeat);
+
+    // Phase 3: build the death recipient outside the lock.
+    sptr<ClaimDeathRecipient> recipient = nullptr;
+    if (cb != nullptr) {
+        recipient = new ClaimDeathRecipient(busNum, devAddr, interfaceid, tokenId);
+        if (recipient == nullptr || !cb->AsObject()->AddDeathRecipient(recipient)) {
+            USB_HILOGE(MODULE_USB_HOST, "ClaimInterfaceExclusive add DeathRecipient failed");
+            RollbackExclusiveReserve(key, tokenId, isRepeat);
+            usbHostManager_->ReleaseInterface(busNum, devAddr, interfaceid);
+            return UEC_SERVICE_ADD_DEATH_RECIPIENT_FAILED;
+        }
+    }
+
+    // Phase 4: commit. Re-validate that the reservation is still intact; a concurrent
+    // ReleaseInterface/Close/device-unplug/death may have cleared it during the HDI
+    // round-trip, in which case we must hand the just-claimed HDI interface back.
+    bool committed = false;
+    {
+        std::lock_guard<std::mutex> guard(claimMutex_);
+        auto it = claimStateMap_.find(key);
+        if (it != claimStateMap_.end() && it->second.exclusiveOwner == tokenId) {
+            RegisterExclusiveCallbackLocked(key, tokenId, cb, recipient, isRepeat);
+            committed = true;
+        }
+    }
+    if (!committed) {
+        if (recipient != nullptr) {
+            cb->AsObject()->RemoveDeathRecipient(recipient);
+        }
+        usbHostManager_->ReleaseInterface(busNum, devAddr, interfaceid);
+        return UEC_INTERFACE_BUSY;
+    }
     return UEC_OK;
 }
 
@@ -1129,6 +1171,12 @@ void UsbService::RegisterExclusiveCallback(const std::string &key, uint8_t busNu
         return;
     }
     std::lock_guard<std::mutex> guard(claimMutex_);
+    RegisterExclusiveCallbackLocked(key, tokenId, cb, recipient, isRepeat);
+}
+
+void UsbService::RegisterExclusiveCallbackLocked(const std::string &key, uint32_t tokenId,
+    const sptr<IClaimExclusiveCallback> &cb, const sptr<ClaimDeathRecipient> &recipient, bool isRepeat)
+{
     auto &state = claimStateMap_[key];
     if (!isRepeat) {
         state.exclusiveOwner = tokenId;
@@ -1138,6 +1186,21 @@ void UsbService::RegisterExclusiveCallback(const std::string &key, uint8_t busNu
     }
     state.notifyCallback = cb;
     state.claimRecipient = recipient;
+}
+
+void UsbService::RollbackExclusiveReserve(const std::string &key, uint32_t tokenId, bool isRepeat)
+{
+    if (isRepeat) {
+        return;
+    }
+    std::lock_guard<std::mutex> guard(claimMutex_);
+    auto it = claimStateMap_.find(key);
+    if (it != claimStateMap_.end() && it->second.exclusiveOwner == tokenId) {
+        it->second.exclusiveOwner = 0;
+        if (!it->second.normalClaimed) {
+            claimStateMap_.erase(it);
+        }
+    }
 }
 
 int32_t UsbService::SetInterface(uint8_t busNum, uint8_t devAddr, uint8_t interfaceid, uint8_t altIndex)
