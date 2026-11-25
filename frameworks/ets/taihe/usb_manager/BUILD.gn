@@ -91,7 +91,7 @@ taihe_shared_library("usb_manager_taihe_native") {
 
 generate_static_abc("usb_manager_abc") {
   base_url = "$taihe_generated_file_path"
-  files = [ "$taihe_generated_file_path/@ohos.usbManager.ets" ]
+  files = [ "$taihe_generated_file_path/@ohos.usbManager.ats" ]
   is_boot_abc = "True"
   device_dst_file = "/system/framework/usb_manager_abc.abc"
   dependencies = [ ":run_taihe" ]
