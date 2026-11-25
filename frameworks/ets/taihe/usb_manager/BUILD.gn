@@ -29,6 +29,7 @@ taihe_generated_file_path = "$taihe_file_path/out/$subsystem_name/$part_name"
 ohos_taihe("run_taihe") {
   taihe_generated_file_path = "$taihe_generated_file_path"
   deps = [ ":copy_usbManager" ]
+  use_ats = true
   outputs = [
     "$taihe_generated_file_path/src/ohos.usbManager.ani.cpp",
     "$taihe_generated_file_path/src/ohos.usbManager.abi.c",
@@ -98,7 +99,7 @@ generate_static_abc("usb_manager_abc") {
 
 generate_static_abc("usbmanager_serial_abc") {
     base_url = "$taihe_generated_file_path"
-    files = ["$taihe_generated_file_path/@ohos.usbManager.serial.ets"]
+    files = ["$taihe_generated_file_path/@ohos.usbManager.serial.ats"]
     is_boot_abc = "True"
     device_dst_file = "/system/framework/usbmanager_serial_abc.abc"
     dependencies = [":run_taihe"]
