@@ -186,6 +186,11 @@ int32_t UsbAccessoryManager::OpenAccessory(int32_t &fd)
 int32_t UsbAccessoryManager::CloseAccessory(int32_t fd)
 {
     int32_t ret = UEC_INTERFACE_INVALID_VALUE;
+    int32_t localAccFd = 0;
+    {
+        std::lock_guard<std::mutex> guard(accFdMutex_);
+        localAccFd = accFd_;
+    }
 #ifdef USB_MANAGER_V2_0
     if (usbDeviceInterface_ == nullptr) {
         USB_HILOGE(MODULE_USB_SERVICE, "UsbAccessoryManager usbDeviceInterface_ is nullptr.");
@@ -200,11 +205,6 @@ int32_t UsbAccessoryManager::CloseAccessory(int32_t fd)
         USB_HILOGE(MODULE_USB_SERVICE, "UsbAccessoryManager usbdImpl_ is nullptr.");
         return UEC_SERVICE_INVALID_VALUE;
     }
-    int32_t localAccFd = 0;
-    {
-        std::lock_guard<std::mutex> guard(accFdMutex_);
-        localAccFd = accFd_;
-    }
     ret = usbdImpl_->CloseAccessory(localAccFd);
 #endif // USB_MANAGER_V2_0
     if (ret != UEC_OK) {
@@ -213,7 +213,9 @@ int32_t UsbAccessoryManager::CloseAccessory(int32_t fd)
     }
     {
         std::lock_guard<std::mutex> guard(accFdMutex_);
-        accFd_ = 0;
+        if (localAccFd == accFd_) {
+            accFd_ = 0;
+        }
     }
     return ret;
 }

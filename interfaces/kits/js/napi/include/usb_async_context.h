@@ -163,6 +163,7 @@ struct USBTransferAsyncContext : USBAsyncContext {
     uint32_t numIsoPackets;
     std::string name = "CreateAshmem";
     napi_ref callbackRef{nullptr};
+    napi_ref bufferRef{nullptr};
 };
 
 

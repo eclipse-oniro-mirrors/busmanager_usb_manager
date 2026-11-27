@@ -3813,6 +3813,7 @@ int32_t UsbService::SerialClose(int32_t portId)
     if (ret != UEC_OK) {
         USB_HILOGE(MODULE_USB_SERVICE, "%{public}s: SerialClose failed", __func__);
         ReportUsbSerialOperationFaultSysEvent(portId, "SerialClose", ret, "SerialClose failed");
+        return ret;
     }
     std::lock_guard<std::mutex> guard(serialClientMutex_);
     auto it = serialClientMap_.find(portId);
