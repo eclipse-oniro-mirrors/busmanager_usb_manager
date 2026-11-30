@@ -313,6 +313,7 @@ struct PipeControlParam {
     int32_t index;
     uint8_t *data;
     size_t dataLength;
+    napi_value dataValue = nullptr;
 };
 
 static bool ParsePipeControlParam(const napi_env env, const napi_value jsObj, PipeControlParam &controlParam)
@@ -344,6 +345,7 @@ static bool ParsePipeControlParam(const napi_env env, const napi_value jsObj, Pi
     controlParam.index = index;
     controlParam.data = data;
     controlParam.dataLength = dataLength;
+    controlParam.dataValue = dataValue;
     return true;
 }
 
@@ -355,6 +357,7 @@ struct UsbPipeControlParam {
     int32_t length;
     uint8_t *data;
     size_t dataLength;
+    napi_value dataValue = nullptr;
 };
 
 static void ParseUsbPipeControlParam(const napi_env env, const napi_value jsObj, UsbPipeControlParam &controlParam)
@@ -386,6 +389,7 @@ static void ParseUsbPipeControlParam(const napi_env env, const napi_value jsObj,
     controlParam.length = length;
     controlParam.data = data;
     controlParam.dataLength = dataLength;
+    controlParam.dataValue = dataValue;
 }
 
 static void ParseInterfaceObj(const napi_env env, const napi_value interfaceObj, UsbInterface &interface)
@@ -2011,6 +2015,10 @@ static auto g_controlTransferComplete = [](napi_env env, napi_status status, voi
     if (asyncContext->deferred) {
         napi_resolve_deferred(env, asyncContext->deferred, queryResult);
     }
+    if (asyncContext->bufferRef != nullptr) {
+        napi_delete_reference(env, asyncContext->bufferRef);
+        asyncContext->bufferRef = nullptr;
+    }
     napi_delete_async_work(env, asyncContext->work);
     delete asyncContext;
 };
@@ -2113,6 +2121,12 @@ static napi_value PipeControlTransfer(napi_env env, napi_callback_info info)
         asyncContext->buffer = nativeArrayBuffer;
     } else {
         asyncContext->buffer = controlParam.data;
+        napi_status status = napi_create_reference(env, controlParam.dataValue, 1, &asyncContext->bufferRef);
+        if (status != napi_ok) {
+            USB_HILOGE(MODULE_USB_NAPI, "create buffer reference failed, status: %{public}d", status);
+            delete asyncContext;
+            return nullptr;
+        }
     }
 
     asyncContext->bufferLength = controlParam.dataLength;
@@ -2134,6 +2148,10 @@ static napi_value PipeControlTransfer(napi_env env, napi_callback_info info)
         if ((asyncContext->reqType & USB_ENDPOINT_DIR_MASK) == USB_ENDPOINT_DIR_OUT) {
             delete[] asyncContext->buffer;
             asyncContext->buffer = nullptr;
+        }
+        if (asyncContext->bufferRef != nullptr) {
+            napi_delete_reference(env, asyncContext->bufferRef);
+            asyncContext->bufferRef = nullptr;
         }
         delete asyncContext;
         return result;
@@ -2203,6 +2221,10 @@ static auto g_usbControlTransferComplete = [](napi_env env, napi_status status, 
     }
     if (asyncContext->deferred) {
         napi_resolve_deferred(env, asyncContext->deferred, queryResult);
+    }
+    if (asyncContext->bufferRef != nullptr) {
+        napi_delete_reference(env, asyncContext->bufferRef);
+        asyncContext->bufferRef = nullptr;
     }
     napi_delete_async_work(env, asyncContext->work);
     delete asyncContext;
@@ -2309,6 +2331,12 @@ static napi_value PipeUsbControlTransfer(napi_env env, napi_callback_info info)
         asyncContext->buffer = nativeArrayBuffer;
     } else {
         asyncContext->buffer = controlParam.data;
+        napi_status status = napi_create_reference(env, controlParam.dataValue, 1, &asyncContext->bufferRef);
+        if (status != napi_ok) {
+            USB_HILOGE(MODULE_USB_NAPI, "create buffer reference failed, status: %{public}d", status);
+            delete asyncContext;
+            return nullptr;
+        }
     }
 
     asyncContext->bufferLength = controlParam.dataLength;
@@ -2330,6 +2358,10 @@ static napi_value PipeUsbControlTransfer(napi_env env, napi_callback_info info)
         if ((asyncContext->reqType & USB_ENDPOINT_DIR_MASK) == USB_ENDPOINT_DIR_OUT) {
             delete[] asyncContext->buffer;
             asyncContext->buffer = nullptr;
+        }
+        if (asyncContext->bufferRef != nullptr) {
+            napi_delete_reference(env, asyncContext->bufferRef);
+            asyncContext->bufferRef = nullptr;
         }
         delete asyncContext;
         return result;
@@ -2398,6 +2430,10 @@ static auto g_bulkTransferComplete = [](napi_env env, napi_status status, void *
     if (asyncContext->deferred) {
         napi_resolve_deferred(env, asyncContext->deferred, queryResult);
     }
+    if (asyncContext->bufferRef != nullptr) {
+        napi_delete_reference(env, asyncContext->bufferRef);
+        asyncContext->bufferRef = nullptr;
+    }
     napi_delete_async_work(env, asyncContext->work);
     delete asyncContext;
 };
@@ -2431,6 +2467,11 @@ static bool GetDescriptorOnBulkTransferParam(napi_env env, napi_value data,
         asyncContext.buffer = nativeArrayBuffer;
     } else {
         asyncContext.buffer = buffer;
+        napi_status status = napi_create_reference(env, data, 1, &asyncContext->bufferRef);
+        if (status != napi_ok) {
+            USB_HILOGE(MODULE_USB_NAPI, "create buffer reference failed, status: %{public}d", status);
+            return false;
+        }
     }
     asyncContext.bufferLength = bufferSize;
     return true;
@@ -2499,6 +2540,10 @@ static napi_value PipeBulkTransfer(napi_env env, napi_callback_info info)
         if (asyncContext->deferred) {
             napi_resolve_deferred(env, asyncContext->deferred, queryResult);
         }
+        if (asyncContext->bufferRef != nullptr) {
+            napi_delete_reference(env, asyncContext->bufferRef);
+            asyncContext->bufferRef = nullptr;
+        }
         delete asyncContext;
         asyncContext = nullptr;
         return result;
@@ -2514,6 +2559,10 @@ static napi_value PipeBulkTransfer(napi_env env, napi_callback_info info)
         if (asyncContext->deferred) {
             napi_reject_deferred(env, asyncContext->deferred,
                 CreateBusinessError(env, UEC_COMMON_SERVICE_EXCEPTION, ""));
+        }
+        if (asyncContext->bufferRef != nullptr) {
+            napi_delete_reference(env, asyncContext->bufferRef);
+            asyncContext->bufferRef = nullptr;
         }
         delete asyncContext;
         return result;
@@ -2568,7 +2617,11 @@ static bool ParseTransferParams(const napi_env &env, const napi_value &object,
         USB_HILOGE(MODULE_USB_NAPI, "Transfer wrong argument, buffer is null");
         return false;
     }
-    napi_create_reference(env, valueUint8Array, 1, &asyncContext->bufferRef);
+    napi_status status = napi_create_reference(env, valueUint8Array, 1, &asyncContext->bufferRef);
+    if (status != napi_ok) {
+        USB_HILOGE(MODULE_USB_NAPI, "create buffer reference failed, status: %{public}d", status);
+        return false;
+    }
     NapiUtil::JsObjectToUint(env, object, "isoPacketCount", asyncContext->numIsoPackets);
     return true;
 }

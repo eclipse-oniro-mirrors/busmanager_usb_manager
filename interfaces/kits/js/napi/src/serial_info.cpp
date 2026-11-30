@@ -879,9 +879,10 @@ static napi_value SerialRequestRightNapi(napi_env env, napi_callback_info info)
     napi_value resourceName;
     napi_create_string_utf8(env, "SerialRequestRight", NAPI_AUTO_LENGTH, &resourceName);
     if (!CreateSerialRequestRightAsyncWork(env, resourceName, asyncContext)) {
-        napi_reject_deferred(env, deferred, CreateBusinessError(env, SERIAL_SERVICE_ABNORMAL, ""));
+        napi_reject_deferred(env, asyncContext->deferred,
+            CreateBusinessError(env, SERIAL_SERVICE_ABNORMAL, ""));
         delete asyncContext;
-        return promise;
+        return result;
     }
     napi_queue_async_work(env, asyncContext->work);
     return result;
