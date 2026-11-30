@@ -2467,7 +2467,7 @@ static bool GetDescriptorOnBulkTransferParam(napi_env env, napi_value data,
         asyncContext.buffer = nativeArrayBuffer;
     } else {
         asyncContext.buffer = buffer;
-        napi_status status = napi_create_reference(env, data, 1, &asyncContext->bufferRef);
+        napi_status status = napi_create_reference(env, data, 1, &asyncContext.bufferRef);
         if (status != napi_ok) {
             USB_HILOGE(MODULE_USB_NAPI, "create buffer reference failed, status: %{public}d", status);
             return false;
