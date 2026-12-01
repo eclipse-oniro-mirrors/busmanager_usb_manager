@@ -234,6 +234,19 @@ private:
     bool IsDevicePresent(uint8_t busNum, uint8_t devAddr);
     void LoadEdmService();
     void RemoveBulkCallbackByDevice(uint8_t busNum, uint8_t devAddr);
+#ifdef USB_MANAGER_PASS_THROUGH
+    // Caller must hold hdiCbMutex_.
+    int32_t RegBulkCallbackPassthrough(const std::string &devKey, const HDI::Usb::V1_0::UsbDev &devInfo,
+        const HDI::Usb::V1_0::UsbPipe &pipe, const sptr<IRemoteObject> &cb, uint32_t callerTokenId);
+    int32_t UnRegBulkCallbackPassthrough(const std::string &devKey, const HDI::Usb::V1_0::UsbDev &devInfo,
+        const HDI::Usb::V1_0::UsbPipe &pipe, uint32_t callerTokenId);
+#else
+    // Caller must hold hdiCbMutex_.
+    int32_t RegBulkCallbackHdi(const std::string &devKey, const HDI::Usb::V1_0::UsbDev &devInfo,
+        const HDI::Usb::V1_0::UsbPipe &pipe, const sptr<IRemoteObject> &cb, uint32_t callerTokenId);
+    int32_t UnRegBulkCallbackHdi(const std::string &devKey, const HDI::Usb::V1_0::UsbDev &devInfo,
+        const HDI::Usb::V1_0::UsbPipe &pipe, uint32_t callerTokenId);
+#endif // USB_MANAGER_PASS_THROUGH
     MAP_STR_DEVICE devices_;
     SystemAbility *systemAbility_;
     bool isPermTypePolicy_ = false;
