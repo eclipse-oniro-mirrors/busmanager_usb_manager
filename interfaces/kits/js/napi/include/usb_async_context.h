@@ -107,6 +107,7 @@ struct USBControlTransferAsyncContext : USBAsyncContext {
     uint32_t bufferLength;
     uint32_t dataSize;
     int32_t timeOut = 0;
+    napi_ref bufferRef{nullptr};
 };
 
 struct USBDeviceControlTransferAsyncContext : USBAsyncContext {
@@ -120,6 +121,7 @@ struct USBDeviceControlTransferAsyncContext : USBAsyncContext {
     uint32_t bufferLength;
     uint32_t dataSize;
     int32_t timeOut = 0;
+    napi_ref bufferRef{nullptr};
 };
 
 struct USBBulkTransferAsyncContext : USBAsyncContext {
@@ -129,6 +131,7 @@ struct USBBulkTransferAsyncContext : USBAsyncContext {
     int32_t timeOut = 0;
     USBDevicePipe pipe;
     USBEndpoint endpoint;
+    napi_ref bufferRef{nullptr};
 };
 
 struct AsyncCallBackContext {
@@ -163,6 +166,7 @@ struct USBTransferAsyncContext : USBAsyncContext {
     uint32_t numIsoPackets;
     std::string name = "CreateAshmem";
     napi_ref callbackRef{nullptr};
+    napi_ref bufferRef{nullptr};
 };
 
 

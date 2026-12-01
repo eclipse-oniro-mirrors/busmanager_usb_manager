@@ -76,12 +76,12 @@ inline int32_t ErrorCodeWrap(int32_t errorCode)
 int32_t SerialManager::CheckPortAndTokenId(int32_t portId)
 {
     if (serial_ == nullptr) {
-        USB_HILOGE(MODULE_USB_SERIAL, "%{public}s: serial_ is nullptr", __func__);
+        USB_HILOGE(MODULE_USB_SERIAL, "%{public}s: serial_ is nullptr, portId = %{public}d", __func__, portId);
         return OHOS::USB::UEC_SERVICE_INVALID_VALUE;
     }
 
     if (!CheckTokenIdValidity(portId)) {
-        USB_HILOGE(MODULE_USB_SERIAL, "%{public}s: Application ID mismatch", __func__);
+        USB_HILOGE(MODULE_USB_SERIAL, "%{public}s: Application ID mismatch, portId = %{public}d", __func__, portId);
         return OHOS::USB::UEC_SERIAL_PORT_NOT_OPEN;
     }
 
@@ -90,16 +90,17 @@ int32_t SerialManager::CheckPortAndTokenId(int32_t portId)
 
 int32_t SerialManager::SerialOpen(int32_t portId)
 {
-    USB_HILOGI(MODULE_USB_SERIAL, "%{public}s: start", __func__);
+    USB_HILOGI(MODULE_USB_SERIAL, "%{public}s: start, portId = %{public}d", __func__, portId);
     if (serial_ == nullptr) {
-        USB_HILOGE(MODULE_USB_SERIAL, "%{public}s: serial_ is nullptr", __func__);
+        USB_HILOGE(MODULE_USB_SERIAL, "%{public}s: serial_ is nullptr, portId = %{public}d", __func__, portId);
         return OHOS::USB::UEC_SERVICE_INVALID_VALUE;
     }
 
     {
         std::lock_guard<std::mutex> guard(portTokenMapMutex_);
         if (portTokenMap_.find(portId) != portTokenMap_.end()) {
-            USB_HILOGE(MODULE_USB_SERIAL, "%{public}s: The port has been opened", __func__);
+            USB_HILOGE(MODULE_USB_SERIAL, "%{public}s: The port has been opened, portId = %{public}d",
+                __func__, portId);
             return OHOS::USB::UEC_SERIAL_PORT_REPEAT_OPEN;
         }
     }
@@ -109,10 +110,12 @@ int32_t SerialManager::SerialOpen(int32_t portId)
     if (ret != UEC_OK) {
         std::lock_guard<std::mutex> guard(portTokenMapMutex_);
         if (portTokenMap_.find(portId) != portTokenMap_.end()) {
-            USB_HILOGE(MODULE_USB_SERIAL, "%{public}s: The port has been opened", __func__);
+            USB_HILOGE(MODULE_USB_SERIAL, "%{public}s: The port has been opened, portId = %{public}d",
+                __func__, portId);
             return OHOS::USB::UEC_SERIAL_PORT_REPEAT_OPEN;
         }
-        USB_HILOGE(MODULE_USB_SERIAL, "%{public}s: SerialOpen failed ret = %{public}d", __func__, ret);
+        USB_HILOGE(MODULE_USB_SERIAL, "%{public}s: SerialOpen failed, portId = %{public}d, ret = %{public}d",
+            __func__, portId, ret);
         return ErrorCodeWrap(ret);
     }
 
@@ -126,12 +129,12 @@ int32_t SerialManager::SerialOpen(int32_t portId)
 
 int32_t SerialManager::SerialClose(int32_t portId)
 {
-    USB_HILOGI(MODULE_USB_SERIAL, "%{public}s: start", __func__);
+    USB_HILOGI(MODULE_USB_SERIAL, "%{public}s: start, portId = %{public}d", __func__, portId);
     {
         std::lock_guard<std::mutex> guard(portTokenMapMutex_);
         auto it = portTokenMap_.find(portId);
         if (it == portTokenMap_.end()) {
-            USB_HILOGE(MODULE_USB_SERIAL, "%{public}s: The port is not open", __func__);
+            USB_HILOGE(MODULE_USB_SERIAL, "%{public}s: The port is not open, portId = %{public}d", __func__, portId);
             return OHOS::USB::UEC_SERIAL_PORT_NOT_OPEN;
         }
         if (IPCSkeleton::GetCallingTokenID() != it->second) {
@@ -143,7 +146,8 @@ int32_t SerialManager::SerialClose(int32_t portId)
     uint64_t timeMs = USB::UsbSecurityReport::GetCurrentTime();
     int32_t ret = serial_->SerialClose(portId);
     if (ret != UEC_OK) {
-        USB_HILOGE(MODULE_USB_SERIAL, "%{public}s: SerialClose failed ret = %{public}d", __func__, ret);
+        USB_HILOGE(MODULE_USB_SERIAL, "%{public}s: SerialClose failed, portId = %{public}d, ret = %{public}d",
+            __func__, portId, ret);
         return ErrorCodeWrap(ret);
     }
     {
@@ -291,7 +295,7 @@ bool SerialManager::CheckTokenIdValidity(int32_t portId)
     std::lock_guard<std::mutex> guard(portTokenMapMutex_);
     auto it = portTokenMap_.find(portId);
     if (it == portTokenMap_.end()) {
-        USB_HILOGE(MODULE_USB_SERIAL, "%{public}s: The port is not open", __func__);
+        USB_HILOGE(MODULE_USB_SERIAL, "%{public}s: The port is not open, portId = %{public}d", __func__, portId);
         return false;
     }
     if (IPCSkeleton::GetCallingTokenID() != it->second) {
@@ -304,21 +308,30 @@ bool SerialManager::CheckTokenIdValidity(int32_t portId)
 
 void SerialManager::FreeTokenId(int32_t portId, uint32_t tokenId)
 {
-    USB_HILOGI(MODULE_USB_SERIAL, "%{public}s: start", __func__);
+    USB_HILOGI(MODULE_USB_SERIAL, "%{public}s: start, portId = %{public}d", __func__, portId);
     {
         std::lock_guard<std::mutex> guard(portTokenMapMutex_);
         if ((portTokenMap_.find(portId) == portTokenMap_.end()) || (portTokenMap_[portId] != tokenId)) {
-            USB_HILOGE(MODULE_USB_SERIAL, "%{public}s: portid not exist or tokenId failed", __func__);
+            USB_HILOGE(MODULE_USB_SERIAL, "%{public}s: portid not exist or tokenId failed, portId = %{public}d",
+                __func__, portId);
             return;
         }
-        portTokenMap_.erase(portId);
     }
-    if (serial_ != nullptr) {
-        serial_->SerialClose(portId);
+    if (serial_ == nullptr || serial_->SerialClose(portId) != UEC_OK) {
+        USB_HILOGE(MODULE_USB_SERIAL, "%{public}s: SerialClose failed, portId = %{public}d",
+            __func__, portId);
+        return;
+    }
+    {
+        std::lock_guard<std::mutex> guard(portTokenMapMutex_);
+        auto it = portTokenMap_.find(portId);
+        if (it != portTokenMap_.end() && it->second == tokenId) {
+            portTokenMap_.erase(it);
+        }
     }
     ResetFirstRead(portId);
     ResetFirstWrite(portId);
-    USB_HILOGI(MODULE_USB_SERIAL, "%{public}s: end", __func__);
+    USB_HILOGI(MODULE_USB_SERIAL, "%{public}s: end, portId = %{public}d", __func__, portId);
 }
 
 void SerialManager::SerialPortListDump(int32_t fd, const std::vector<std::string>& args)

@@ -325,6 +325,38 @@ static auto g_serialWriteComplete = [](napi_env env, napi_status status, void *d
     delete context;
 };
 
+static void AbortSerialBufferWork(napi_env env, napi_deferred deferred, napi_ref *bufferRef)
+{
+    napi_value businessError = CreateBusinessError(env, SERIAL_SERVICE_ABNORMAL, "");
+    napi_reject_deferred(env, deferred, businessError);
+    if (*bufferRef != nullptr) {
+        napi_delete_reference(env, *bufferRef);
+        *bufferRef = nullptr;
+    }
+}
+
+static bool CreateSerialBufferReference(napi_env env, napi_value buffer, napi_ref *bufferRef)
+{
+    napi_status status = napi_create_reference(env, buffer, 1, bufferRef);
+    if (status != napi_ok) {
+        USB_HILOGE(MODULE_USB_NAPI, "create buffer reference failed, status: %{public}d", status);
+        return false;
+    }
+    return true;
+}
+
+static bool CreateSerialWriteAsyncWork(napi_env env, napi_value resourceName,
+    SerialWriteAsyncContext *asyncContext)
+{
+    napi_status status = napi_create_async_work(env, nullptr, resourceName, g_serialWriteExecute,
+        g_serialWriteComplete, asyncContext, &asyncContext->work);
+    if (status != napi_ok) {
+        USB_HILOGE(MODULE_USB_NAPI, "create async work failed, status: %{public}d", status);
+        return false;
+    }
+    return true;
+}
+
 static napi_value SerialWriteNapi(napi_env env, napi_callback_info info)
 {
     USB_HILOGI(MODULE_USB_NAPI, "start write Napi");
@@ -361,18 +393,15 @@ static napi_value SerialWriteNapi(napi_env env, napi_callback_info info)
     asyncContext->contextErrno = 0;
     asyncContext->size = bufferLength;
     asyncContext->pData = bufferValue;
-    napi_ref bufferRef = nullptr;
-    napi_status refStatus = napi_create_reference(env, buffer, 1, &bufferRef);
-    if (refStatus != napi_ok) {
-        USB_HILOGE(MODULE_USB_NAPI, "create buffer reference failed");
-        delete asyncContext;
-        return nullptr;
-    }
-    asyncContext->bufferRef = bufferRef;
+    asyncContext->bufferRef = nullptr;
     napi_value resourceName;
     napi_create_string_utf8(env, "SerialWrite", NAPI_AUTO_LENGTH, &resourceName);
-    napi_create_async_work(env, nullptr, resourceName, g_serialWriteExecute, g_serialWriteComplete, asyncContext,
-        &asyncContext->work);
+    if (!CreateSerialBufferReference(env, buffer, &asyncContext->bufferRef) ||
+        !CreateSerialWriteAsyncWork(env, resourceName, asyncContext)) {
+        AbortSerialBufferWork(env, asyncContext->deferred, &asyncContext->bufferRef);
+        delete asyncContext;
+        return promise;
+    }
     napi_queue_async_work(env, asyncContext->work);
     return promise;
 }
@@ -495,6 +524,18 @@ static auto g_serialReadComplete = [](napi_env env, napi_status status, void* da
     delete context;
 };
 
+static bool CreateSerialReadAsyncWork(napi_env env, napi_value resourceName,
+    SerialReadAsyncContext *asyncContext)
+{
+    napi_status status = napi_create_async_work(env, nullptr, resourceName, g_serialReadExecute,
+        g_serialReadComplete, asyncContext, &asyncContext->work);
+    if (status != napi_ok) {
+        USB_HILOGE(MODULE_USB_NAPI, "create async work failed, status: %{public}d", status);
+        return false;
+    }
+    return true;
+}
+
 static napi_value SerialReadNapi(napi_env env, napi_callback_info info)
 {
     USB_HILOGI(MODULE_USB_NAPI, "SerialReadNapi start");
@@ -529,19 +570,15 @@ static napi_value SerialReadNapi(napi_env env, napi_callback_info info)
     asyncContext->contextErrno = 0;
     asyncContext->size = bufferLength;
     asyncContext->pData = bufferValue;
-    napi_ref bufferRef = nullptr;
-    napi_status refStatus = napi_create_reference(env, buffer, 1, &bufferRef);
-    if (refStatus != napi_ok) {
-        USB_HILOGE(MODULE_USB_NAPI, "create buffer reference failed");
-        CheckAndThrowOnError(env, false, SERIAL_SERVICE_ABNORMAL, "create buffer reference failed");
-        delete asyncContext;
-        return nullptr;
-    }
-    asyncContext->bufferRef = bufferRef;
+    asyncContext->bufferRef = nullptr;
     napi_value resourceName;
     napi_create_string_utf8(env, "SerialRead", NAPI_AUTO_LENGTH, &resourceName);
-    napi_create_async_work(env, nullptr, resourceName, g_serialReadExecute, g_serialReadComplete, asyncContext,
-        &asyncContext->work);
+    if (!CreateSerialBufferReference(env, buffer, &asyncContext->bufferRef) ||
+        !CreateSerialReadAsyncWork(env, resourceName, asyncContext)) {
+        AbortSerialBufferWork(env, asyncContext->deferred, &asyncContext->bufferRef);
+        delete asyncContext;
+        return promise;
+    }
     napi_queue_async_work(env, asyncContext->work);
     return promise;
 }
@@ -788,6 +825,18 @@ static auto g_serialRequestRightComplete = [](napi_env env, napi_status status, 
     delete asyncContext;
 };
 
+static bool CreateSerialRequestRightAsyncWork(napi_env env, napi_value resourceName,
+    SerialRequestRightAsyncContext *asyncContext)
+{
+    napi_status status = napi_create_async_work(env, nullptr, resourceName, g_serialRequestRightExecute,
+        g_serialRequestRightComplete, asyncContext, &asyncContext->work);
+    if (status != napi_ok) {
+        USB_HILOGE(MODULE_USB_NAPI, "create async work failed, status: %{public}d", status);
+        return false;
+    }
+    return true;
+}
+
 static napi_value SerialRequestRightNapi(napi_env env, napi_callback_info info)
 {
     size_t argc = ARGC_1;
@@ -829,8 +878,12 @@ static napi_value SerialRequestRightNapi(napi_env env, napi_callback_info info)
     }
     napi_value resourceName;
     napi_create_string_utf8(env, "SerialRequestRight", NAPI_AUTO_LENGTH, &resourceName);
-    napi_create_async_work(env, nullptr, resourceName, g_serialRequestRightExecute,
-        g_serialRequestRightComplete, static_cast<void*>(asyncContext), &asyncContext->work);
+    if (!CreateSerialRequestRightAsyncWork(env, resourceName, asyncContext)) {
+        napi_reject_deferred(env, asyncContext->deferred,
+            CreateBusinessError(env, SERIAL_SERVICE_ABNORMAL, ""));
+        delete asyncContext;
+        return result;
+    }
     napi_queue_async_work(env, asyncContext->work);
     return result;
 }
