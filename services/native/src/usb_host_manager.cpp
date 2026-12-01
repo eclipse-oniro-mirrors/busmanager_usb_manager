@@ -227,6 +227,17 @@ void UsbHostManager::BulkCallbackDeathRecipient::OnRemoteDied(const wptr<IRemote
     }
 }
 
+#ifdef USB_SERVICE_TEST
+void UsbHostManager::TestTriggerBulkCallbackDeath(const HDI::Usb::V1_0::UsbDev &devInfo,
+    const HDI::Usb::V1_0::UsbPipe &pipe, uint32_t callerTokenId)
+{
+    sptr<BulkCallbackDeathRecipient> recipient =
+        new BulkCallbackDeathRecipient(devInfo, pipe, this, callerTokenId);
+    wptr<IRemoteObject> remoteWptr = nullptr;
+    recipient->OnRemoteDied(remoteWptr);
+}
+#endif // USB_SERVICE_TEST
+
 void UsbHostManager::UsbEdmLoadCallback::OnLoadSystemAbilitySuccess(
     int32_t systemAbilityId, const sptr<IRemoteObject>& remoteObject)
 {
@@ -1167,6 +1178,10 @@ int32_t UsbHostManager::RegBulkCallbackPassthrough(const std::string &devKey,
         USB_HILOGE(MODULE_USB_HOST, "RegBulkCallback permission denied for dev:%{public}s", devKey.c_str());
         return UEC_SERVICE_PERMISSION_DENIED;
     }
+    if (existing != usbHostHdiCbMap_.end() && existing->second.remoteCb != nullptr &&
+        existing->second.deathRecipient != nullptr) {
+        existing->second.remoteCb->RemoveDeathRecipient(existing->second.deathRecipient);
+    }
     sptr<BulkCallbackDeathRecipient> deathRecipient =
         new BulkCallbackDeathRecipient(devInfo, pipe, this, callerTokenId);
     if (!cb->AddDeathRecipient(deathRecipient)) {
@@ -1199,6 +1214,10 @@ int32_t UsbHostManager::RegBulkCallbackHdi(const std::string &devKey,
     if (existing != hdiCbMap_.end() && existing->second.ownerTokenId != callerTokenId) {
         USB_HILOGE(MODULE_USB_HOST, "RegBulkCallback permission denied for dev:%{public}s", devKey.c_str());
         return UEC_SERVICE_PERMISSION_DENIED;
+    }
+    if (existing != hdiCbMap_.end() && existing->second.remoteCb != nullptr &&
+        existing->second.deathRecipient != nullptr) {
+        existing->second.remoteCb->RemoveDeathRecipient(existing->second.deathRecipient);
     }
     sptr<BulkCallbackDeathRecipient> deathRecipient =
         new BulkCallbackDeathRecipient(devInfo, pipe, this, callerTokenId);

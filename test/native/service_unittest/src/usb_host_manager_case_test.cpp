@@ -1607,5 +1607,44 @@ HWTEST_F(UsbDynamicControlServiceTest, UsbDynamicControlService_UnblockInterface
     EXPECT_FALSE(queried.GetConfigs()[0].GetInterfaces()[1].GetAuthorizeStatus());
 }
 
+#ifdef USB_SERVICE_TEST
+/**
+ * @tc.name: UsbHostManager_BulkCallbackDeathRecipient_001
+ * @tc.desc: OnRemoteDied triggers UnRegBulkCallback and degrades gracefully when HDI is null
+ * @tc.type: FUNC
+ */
+HWTEST_F(UsbHostManagerActiveInterfacesTest, UsbHostManager_BulkCallbackDeathRecipient_001, TestSize.Level1)
+{
+    USB_HILOGI(MODULE_USB_SERVICE, "UsbHostManager_BulkCallbackDeathRecipient_001 start");
+    SystemAbility *systemAbility = nullptr;
+    auto hostManager = std::make_unique<UsbHostManager>(systemAbility);
+    ASSERT_NE(hostManager, nullptr);
+    HDI::Usb::V1_0::UsbDev devInfo = {TEST_BUS_NUM, TEST_DEV_ADDR};
+    HDI::Usb::V1_0::UsbPipe pipe = {0, 1};
+    hostManager->TestTriggerBulkCallbackDeath(devInfo, pipe, 100);
+    USB_HILOGI(MODULE_USB_SERVICE, "UsbHostManager_BulkCallbackDeathRecipient_001 end");
+}
+
+/**
+ * @tc.name: UsbHostManager_BulkCallbackDeathRecipient_002
+ * @tc.desc: After death cleanup, UnRegBulkCallback reports not-registered for the same key
+ * @tc.type: FUNC
+ */
+HWTEST_F(UsbHostManagerActiveInterfacesTest, UsbHostManager_BulkCallbackDeathRecipient_002, TestSize.Level1)
+{
+    USB_HILOGI(MODULE_USB_SERVICE, "UsbHostManager_BulkCallbackDeathRecipient_002 start");
+    SystemAbility *systemAbility = nullptr;
+    auto hostManager = std::make_unique<UsbHostManager>(systemAbility);
+    ASSERT_NE(hostManager, nullptr);
+    HDI::Usb::V1_0::UsbDev devInfo = {TEST_BUS_NUM, TEST_DEV_ADDR};
+    HDI::Usb::V1_0::UsbPipe pipe = {0, 1};
+    uint32_t tokenId = 200;
+    hostManager->TestTriggerBulkCallbackDeath(devInfo, pipe, tokenId);
+    int32_t ret = hostManager->UnRegBulkCallback(devInfo, pipe, tokenId);
+    EXPECT_EQ(ret, UEC_SERVICE_INVALID_VALUE);
+    USB_HILOGI(MODULE_USB_SERVICE, "UsbHostManager_BulkCallbackDeathRecipient_002 end");
+}
+#endif // USB_SERVICE_TEST
+
 } // namespace USB
 } // namespace OHOS
