@@ -1092,8 +1092,20 @@ int32_t UsbService::ClaimInterfaceExclusive(uint8_t busNum, uint8_t devAddr, uin
     if (usbHostManager_ == nullptr) {
         return UEC_SERVICE_INVALID_VALUE;
     }
+    if (cb == nullptr) {
+        USB_HILOGE(MODULE_USB_HOST, "ClaimInterfaceExclusive cb is nullptr");
+        return UEC_SERVICE_INVALID_VALUE;
+    }
     uint32_t tokenId = IPCSkeleton::GetCallingTokenID();
     std::string key = MakeClaimKey(busNum, devAddr, interfaceid);
+
+    sptr<ClaimDeathRecipient> recipient =
+        new ClaimDeathRecipient(busNum, devAddr, interfaceid, tokenId);
+    if (recipient == nullptr || !cb->AsObject()->AddDeathRecipient(recipient)) {
+        USB_HILOGE(MODULE_USB_HOST, "ClaimInterfaceExclusive add DeathRecipient failed");
+        return UEC_SERVICE_ADD_DEATH_RECIPIENT_FAILED;
+    }
+
     bool isRepeat = false;
     {
         std::lock_guard<std::mutex> guard(claimMutex_);
@@ -1101,14 +1113,21 @@ int32_t UsbService::ClaimInterfaceExclusive(uint8_t busNum, uint8_t devAddr, uin
         if (it != claimStateMap_.end()) {
             if (it->second.exclusiveOwner == tokenId) {
                 isRepeat = true;
-            } else if (it->second.exclusiveOwner != 0) {
-                return UEC_INTERFACE_BUSY;
-            } else if (it->second.normalClaimed) {
+            } else if (it->second.exclusiveOwner != 0 || it->second.normalClaimed) {
+                cb->AsObject()->RemoveDeathRecipient(recipient);
                 return UEC_INTERFACE_BUSY;
             }
         }
-        if (!isRepeat) {
+        if (isRepeat) {
+            if (it->second.notifyCallback != nullptr && it->second.claimRecipient != nullptr) {
+                it->second.notifyCallback->AsObject()->RemoveDeathRecipient(it->second.claimRecipient);
+            }
+            it->second.notifyCallback = cb;
+            it->second.claimRecipient = recipient;
+        } else {
             claimStateMap_[key].exclusiveOwner = tokenId;
+            claimStateMap_[key].notifyCallback = cb;
+            claimStateMap_[key].claimRecipient = recipient;
         }
     }
 
@@ -1117,32 +1136,7 @@ int32_t UsbService::ClaimInterfaceExclusive(uint8_t busNum, uint8_t devAddr, uin
         RollbackExclusiveReserve(key, tokenId, isRepeat);
         return ret;
     }
-    RegisterExclusiveCallback(key, busNum, devAddr, interfaceid, tokenId, cb, isRepeat);
     return UEC_OK;
-}
-
-void UsbService::RegisterExclusiveCallback(const std::string &key, uint8_t busNum, uint8_t devAddr,
-    uint8_t interfaceid, uint32_t tokenId, const sptr<IClaimExclusiveCallback> &cb, bool isRepeat)
-{
-    if (cb == nullptr) {
-        return;
-    }
-    sptr<ClaimDeathRecipient> recipient =
-        new ClaimDeathRecipient(busNum, devAddr, interfaceid, tokenId);
-    if (recipient == nullptr || !cb->AsObject()->AddDeathRecipient(recipient)) {
-        USB_HILOGE(MODULE_USB_HOST, "ClaimInterfaceExclusive add DeathRecipient failed");
-        return;
-    }
-    std::lock_guard<std::mutex> guard(claimMutex_);
-    auto &state = claimStateMap_[key];
-    if (!isRepeat) {
-        state.exclusiveOwner = tokenId;
-    }
-    if (state.notifyCallback != nullptr && state.claimRecipient != nullptr) {
-        state.notifyCallback->AsObject()->RemoveDeathRecipient(state.claimRecipient);
-    }
-    state.notifyCallback = cb;
-    state.claimRecipient = recipient;
 }
 
 void UsbService::RollbackExclusiveReserve(const std::string &key, uint32_t tokenId, bool isRepeat)
@@ -1153,7 +1147,12 @@ void UsbService::RollbackExclusiveReserve(const std::string &key, uint32_t token
     std::lock_guard<std::mutex> guard(claimMutex_);
     auto it = claimStateMap_.find(key);
     if (it != claimStateMap_.end() && it->second.exclusiveOwner == tokenId) {
+        if (it->second.notifyCallback != nullptr && it->second.claimRecipient != nullptr) {
+            it->second.notifyCallback->AsObject()->RemoveDeathRecipient(it->second.claimRecipient);
+        }
         it->second.exclusiveOwner = 0;
+        it->second.notifyCallback = nullptr;
+        it->second.claimRecipient = nullptr;
         if (!it->second.normalClaimed) {
             claimStateMap_.erase(it);
         }

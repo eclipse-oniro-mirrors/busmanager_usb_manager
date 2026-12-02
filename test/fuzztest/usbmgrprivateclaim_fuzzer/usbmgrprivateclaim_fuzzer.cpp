@@ -51,20 +51,14 @@ namespace USB {
         uint8_t busNum, uint8_t devAddr, uint8_t interface, uint32_t tokenId)
     {
         sptr<ClaimExclusiveCallback> cb = new ClaimExclusiveCallback();
-        service->RegisterExclusiveCallback(key, busNum, devAddr, interface, tokenId, cb, false);
-    }
-
-    void RegisterExclusiveCallbackFuzzTest(UsbService *service, uint8_t busNum, uint8_t devAddr,
-        uint8_t interface, uint32_t tokenId, const std::string &key, uint8_t flags)
-    {
-        bool isRepeat = (flags & 0x01) != 0;
-
-        ClearClaimState(service, key);
-
-        service->RegisterExclusiveCallback(key, busNum, devAddr, interface, tokenId, nullptr, isRepeat);
-
-        sptr<ClaimExclusiveCallback> cb = new ClaimExclusiveCallback();
-        service->RegisterExclusiveCallback(key, busNum, devAddr, interface, tokenId, cb, isRepeat);
+        sptr<UsbService::ClaimDeathRecipient> recipient =
+            new UsbService::ClaimDeathRecipient(busNum, devAddr, interface, tokenId);
+        cb->AsObject()->AddDeathRecipient(recipient);
+        std::lock_guard<std::mutex> guard(service->claimMutex_);
+        auto &state = service->claimStateMap_[key];
+        state.exclusiveOwner = tokenId;
+        state.notifyCallback = cb;
+        state.claimRecipient = recipient;
     }
 
     void NotifyExclusiveOwnerFuzzTest(UsbService *service, uint8_t busNum, uint8_t devAddr,
@@ -244,8 +238,6 @@ namespace USB {
 
         PrepareClaimFuzzEnv(service, busNum, devAddr);
         std::string key = service->MakeClaimKey(busNum, devAddr, interface);
-
-        RegisterExclusiveCallbackFuzzTest(service, busNum, devAddr, interface, tokenId, key, flags);
 
         NotifyExclusiveOwnerFuzzTest(service, busNum, devAddr, interface, tokenId, key, flags, existingOwner);
 
