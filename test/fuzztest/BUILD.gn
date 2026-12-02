@@ -350,6 +350,7 @@ ohos_fuzztest("UsbMgrSetPortRoleFuzzTest") {
     "hilog:libhilog",
     "ipc:ipc_core",
     "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
     "selinux_adapter:librestorecon",
   ]
 
@@ -381,6 +382,7 @@ ohos_fuzztest("UsbMgrGetPortsFuzzTest") {
     "hilog:libhilog",
     "ipc:ipc_core",
     "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
     "selinux_adapter:librestorecon",
   ]
 
@@ -445,6 +447,7 @@ ohos_fuzztest("UsbMgrUsbFunctionsFromStringFuzzTest") {
     "hilog:libhilog",
     "ipc:ipc_core",
     "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
     "selinux_adapter:librestorecon",
   ]
 
@@ -476,6 +479,7 @@ ohos_fuzztest("UsbMgrUsbFunctionsToStringFuzzTest") {
     "hilog:libhilog",
     "ipc:ipc_core",
     "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
     "selinux_adapter:librestorecon",
   ]
 
@@ -740,6 +744,7 @@ ohos_fuzztest("UsbMgrBulkTransferWriteFuzzTest") {
     "hilog:libhilog",
     "ipc:ipc_core",
     "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
     "selinux_adapter:librestorecon",
   ]
 
@@ -771,6 +776,7 @@ ohos_fuzztest("UsbMgrControlTransferFuzzTest") {
     "hilog:libhilog",
     "ipc:ipc_core",
     "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
     "selinux_adapter:librestorecon",
   ]
 
@@ -924,6 +930,7 @@ ohos_fuzztest("UsbMgrParallelizeFuzzTest") {
     "hilog:libhilog",
     "ipc:ipc_core",
     "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
     "selinux_adapter:librestorecon",
   ]
 
@@ -951,6 +958,44 @@ ohos_fuzztest("UsbMgrPipeRequestWaitFuzzTest") {
   ]
 
   sources = [ "usbmgrpiperequestwait_fuzzer/usbmgrpiperequestwait_fuzzer.cpp" ]
+}
+
+ohos_fuzztest("UsbMgrDataShareInsertFuzzTest") {
+  module_out_path = module_output_path
+
+  fuzz_config_file =
+      "${usb_manager_path}/test/fuzztest/usbmgrdatashareinsert_fuzzer"
+
+  configs = [
+    "${utils_path}:utils_config",
+    ":module_private_config",
+  ]
+
+  deps = [
+    "${usb_manager_path}/interfaces/innerkits:usbsrv_client",
+    ":usbservice_source_set",
+  ]
+
+  external_deps = [
+    "ability_runtime:ability_manager",
+    "access_token:libaccesstoken_sdk",
+    "access_token:libnativetoken",
+    "access_token:libtoken_setproc",
+    "c_utils:utils",
+    "data_share:datashare_common",
+    "data_share:datashare_consumer",
+    "drivers_interface_usb:libserial_proxy_1.0",
+    "drivers_interface_usb:libusb_proxy_1.0",
+    "drivers_interface_usb:libusb_proxy_1.2",
+    "drivers_interface_usb:usb_idl_headers_1.2",
+    "hilog:libhilog",
+    "ipc:ipc_core",
+    "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
+    "selinux_adapter:librestorecon",
+  ]
+
+  sources = [ "usbmgrdatashareinsert_fuzzer/usbmgrdatashareinsert_fuzzer.cpp" ]
 }
 
 ohos_fuzztest("UsbMgrPrivateGetTransferTypeStringFuzzTest") {
@@ -1025,6 +1070,7 @@ ohos_fuzztest("UsbMgrPrivateSetPhyConnectFuzzTest") {
     "hilog:libhilog",
     "ipc:ipc_core",
     "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
     "selinux_adapter:librestorecon",
   ]
 
@@ -1070,6 +1116,7 @@ ohos_fuzztest("UsbMgrPrivateFuzzTest") {
     "ipc:ipc_core",
     "memmgr:memmgrclient",
     "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
     "selinux_adapter:librestorecon",
   ]
 
@@ -1354,6 +1401,7 @@ ohos_fuzztest("UsbMgrFuzzTest") {
     "hilog:libhilog",
     "ipc:ipc_core",
     "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
     "selinux_adapter:librestorecon",
   ]
 
@@ -1506,6 +1554,7 @@ ohos_fuzztest("UsbMgrManageManageInterfaceTypeFuzzTest") {
     "hilog:libhilog",
     "ipc:ipc_core",
     "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
     "selinux_adapter:librestorecon",
   ]
 
@@ -1925,6 +1974,7 @@ ohos_fuzztest("UsbMgrSerialSetAttributeFuzzTest") {
     "hilog:libhilog",
     "ipc:ipc_core",
     "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
     "selinux_adapter:librestorecon",
   ]
 
@@ -2020,6 +2070,7 @@ ohos_fuzztest("UsbMgrOpenDeviceWithMonitorFuzzTest") {
     "hilog:libhilog",
     "ipc:ipc_core",
     "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
     "selinux_adapter:librestorecon",
   ]
 
@@ -2448,6 +2499,7 @@ ohos_fuzztest("UsbMgrPrivateClaimFuzzTest") {
     "ipc:ipc_core",
     "memmgr:memmgrclient",
     "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
     "selinux_adapter:librestorecon",
   ]
 
@@ -2477,6 +2529,7 @@ group("fuzztest") {
       ":UsbMgrCloseFuzzTest",
       ":UsbMgrControlTransferFuzzTest",
       ":UsbMgrDetachKernelDriverFuzzTest",
+      ":UsbMgrDataShareInsertFuzzTest",
       ":UsbMgrExFuzzTest",
       ":UsbMgrFuzzTest",
       ":UsbMgrGetDeviceSpeedFuzzTest",
