@@ -1,6 +1,6 @@
 # Virtual USB Bus — device-free unit tests for `base/usb/usb_manager`
 
-This directory contains the L1 (in-process) test suite for the USB manager
+This directory contains the in-process unit-test suite for the USB manager
 system ability. It runs the **real service code** while replacing the five USB
 HDI proxies with a scriptable **virtual USB bus**, so the tests pass on a device
 or emulator **without any physical USB peripheral**.
@@ -78,7 +78,7 @@ hdc file send out/rk3568/tests/unittest/usb_manager/usb_unittest_test/test_virtu
 hdc shell "chmod +x /data/local/tmp/test_virtual_usb_bus && /data/local/tmp/test_virtual_usb_bus"
 ```
 
-The whole suite takes ~3.5 s (202 cases). Tests create the `/dev/bus/usb/<bus>/<dev>`
+The whole suite takes ~3.5 s (188 cases). Tests create the `/dev/bus/usb/<bus>/<dev>`
 node for virtual devices so that `UsbHostManager::CheckDevPathIsExist()` does not
 spin in its retry loop; this requires root (the device shell is root by default).
 
@@ -129,7 +129,7 @@ hdc shell "chmod +x /data/local/tmp/test_virtual_usb_bus && \
   LLVM_PROFILE_FILE=/data/local/tmp/vusb.profraw /data/local/tmp/test_virtual_usb_bus"
 hdc file recv /data/local/tmp/vusb.profraw .
 
-LLVM=prebuilts/clang/ohos/linux-x86_64/llvm/bin
+LLVM=$(dirname "$(find prebuilts -type f -name llvm-profdata | head -1)")
 $LLVM/llvm-profdata merge -sparse vusb.profraw -o /tmp/vusb.profdata
 # use the *unstripped* artifact: coverage mapping is removed by strip
 $LLVM/llvm-cov report \
@@ -137,9 +137,9 @@ $LLVM/llvm-cov report \
   -instr-profile=/tmp/vusb.profdata
 ```
 
-Current baseline (202 cases, rk3568): 43.9% of `services/` lines and 44.1% of
+Current baseline (188 cases, rk3568): 43.9% of `services/` lines and 44.1% of
 `services/native/src` + `utils/native/src`. Details and per-file numbers:
-`usb_manager_l1_coverage_baseline.md` in the workspace root.
+`usb_manager_inprocess_coverage_baseline.md` in the workspace root.
 
 ## Known limitations
 
@@ -147,5 +147,5 @@ Current baseline (202 cases, rk3568): 43.9% of `services/` lines and 44.1% of
   switch path and is not driven here; only the empty-list contract is asserted.
 - Permission database tests are not part of this suite; the fixture runs with
   `SetPermissionBypassForTest(true)` and has dedicated denial-path cases.
-- The suite is L1 only. The SA-level (L2) and QEMU (L3) layers described in the
-  coverage plan are not implemented yet.
+- The suite is in-process only. The system-ability and QEMU layers described in
+  the coverage plan are not implemented yet.

@@ -17,7 +17,7 @@
 //
 // UsbFunctionSwitchWindow::CheckDialogInstallStatus() calls
 // BundleMgrClient::GetBundleInfo() to probe whether the system dialog bundle is
-// installed. The L1 test process has no Bundle Manager Service, so the real
+// installed. The in-process test process has no Bundle Manager Service, so the real
 // implementation dereferences a null BMS proxy and crashes.
 //
 // The definition below matches the framework declaration exactly

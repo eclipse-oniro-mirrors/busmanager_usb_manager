@@ -107,7 +107,7 @@
 #define VUSB_HEX_C0                          0xC0
 #define VUSB_HEX_C31C                        0xC31C
 #define VUSB_HEX_CC                          0xCC
-#define VUSB_HEX_D800                        0xD800
+#define VUSB_UTF16_SURROGATE_BASE            55296
 #define VUSB_HEX_DC00                        0xDC00
 #define VUSB_HEX_E0                          0xE0
 #define VUSB_HEX_EF                          0xEF

@@ -374,74 +374,92 @@ int32_t VirtualDeviceStore::ControlTransfer(uint8_t busNum, uint8_t devAddr, uin
     if (device.controlStalled) {
         return VR_FAIL;
     }
-    uint8_t type = requestType & VUSB_HEX_60;
+    const uint8_t type = requestType & VUSB_HEX_60;
     if (type == USB_REQUEST_TYPE_STANDARD) {
-        switch (request) {
-            case USB_REQUEST_GET_DESCRIPTOR: {
-                uint8_t descType = static_cast<uint8_t>((value >> VUSB_VALUE_e8) & VUSB_HEX_FF);
-                if (descType == USB_DT_DEVICE) {
-                    data = Truncate(BuildDeviceDescriptor(device), length);
-                    return VR_OK;
-                }
-                if (descType == USB_DT_CONFIG) {
-                    std::vector<uint8_t> raw = BuildRawDescriptor(device);
-                    if (raw.size() > VUSB_VALUE_e18) {
-                        raw.erase(raw.begin(), raw.begin() + VUSB_VALUE_e18);
-                    }
-                    data = Truncate(raw, length);
-                    return VR_OK;
-                }
-                if (descType == USB_DT_STRING) {
-                    uint8_t strIndex = static_cast<uint8_t>(value & VUSB_HEX_FF);
-                    if (strIndex > MAX_DEVICE_STRING_INDEX) {
-                        return VR_FAIL;
-                    }
-                    data = Truncate(BuildStringDescriptor(device, strIndex), length);
-                    return VR_OK;
-                }
-                return VR_FAIL;
-            }
-            case USB_REQUEST_GET_CONFIGURATION:
-                data.push_back(device.activeConfig);
-                return VR_OK;
-            case USB_REQUEST_SET_CONFIGURATION:
-                device.activeConfig = static_cast<uint8_t>(value & VUSB_HEX_FF);
-                return VR_OK;
-            case USB_REQUEST_GET_STATUS:
-                data.assign(VUSB_VALUE_e2, 0);
-                return VR_OK;
-            case USB_REQUEST_GET_INTERFACE:
-                data.push_back(0);
-                return VR_OK;
-            case USB_REQUEST_SET_INTERFACE:
-                return VR_OK;
-            case USB_REQUEST_SET_ADDRESS:
-                device.devAddr = static_cast<uint8_t>(value & VUSB_HEX_7F);
-                return VR_OK;
-            case USB_REQUEST_CLEAR_FEATURE:
-                device.interfaceStalled = false;
-                device.controlStalled = false;
-                return VR_OK;
-            case USB_REQUEST_SET_FEATURE:
-                device.interfaceStalled = true;
-                return VR_OK;
-            default:
-                return VR_FAIL;
-        }
+        return HandleStandardRequest(device, request, value, length, data);
     }
     if (type == USB_REQUEST_TYPE_CLASS || type == USB_REQUEST_TYPE_VENDOR) {
-        if (!isRead) {
-            device.endpointOut[0] = data;
-            return VR_OK;
+        return HandleClassRequest(device, isRead, length, data);
+    }
+    return VR_FAIL;
+}
+
+int32_t VirtualDeviceStore::HandleGetDescriptor(VirtualDevice &device, uint16_t value, uint16_t length,
+    std::vector<uint8_t> &data)
+{
+    const uint8_t descType = static_cast<uint8_t>((value >> VUSB_VALUE_e8) & VUSB_HEX_FF);
+    if (descType == USB_DT_DEVICE) {
+        data = Truncate(BuildDeviceDescriptor(device), length);
+        return VR_OK;
+    }
+    if (descType == USB_DT_CONFIG) {
+        std::vector<uint8_t> raw = BuildRawDescriptor(device);
+        if (raw.size() > VUSB_VALUE_e18) {
+            raw.erase(raw.begin(), raw.begin() + VUSB_VALUE_e18);
         }
-        std::vector<uint8_t> response;
-        if (device.endpointIn.find(0) != device.endpointIn.end()) {
-            response = device.endpointIn[0];
+        data = Truncate(raw, length);
+        return VR_OK;
+    }
+    if (descType == USB_DT_STRING) {
+        const uint8_t strIndex = static_cast<uint8_t>(value & VUSB_HEX_FF);
+        if (strIndex > MAX_DEVICE_STRING_INDEX) {
+            return VR_FAIL;
         }
-        data = Truncate(response, length);
+        data = Truncate(BuildStringDescriptor(device, strIndex), length);
         return VR_OK;
     }
     return VR_FAIL;
+}
+
+int32_t VirtualDeviceStore::HandleStandardRequest(VirtualDevice &device, uint8_t request, uint16_t value,
+    uint16_t length, std::vector<uint8_t> &data)
+{
+    switch (request) {
+        case USB_REQUEST_GET_DESCRIPTOR:
+            return HandleGetDescriptor(device, value, length, data);
+        case USB_REQUEST_GET_CONFIGURATION:
+            data.push_back(device.activeConfig);
+            return VR_OK;
+        case USB_REQUEST_SET_CONFIGURATION:
+            device.activeConfig = static_cast<uint8_t>(value & VUSB_HEX_FF);
+            return VR_OK;
+        case USB_REQUEST_GET_STATUS:
+            data.assign(VUSB_VALUE_e2, 0);
+            return VR_OK;
+        case USB_REQUEST_GET_INTERFACE:
+            data.push_back(0);
+            return VR_OK;
+        case USB_REQUEST_SET_INTERFACE:
+            return VR_OK;
+        case USB_REQUEST_SET_ADDRESS:
+            device.devAddr = static_cast<uint8_t>(value & VUSB_HEX_7F);
+            return VR_OK;
+        case USB_REQUEST_CLEAR_FEATURE:
+            device.interfaceStalled = false;
+            device.controlStalled = false;
+            return VR_OK;
+        case USB_REQUEST_SET_FEATURE:
+            device.interfaceStalled = true;
+            return VR_OK;
+        default:
+            return VR_FAIL;
+    }
+}
+
+int32_t VirtualDeviceStore::HandleClassRequest(VirtualDevice &device, bool isRead, uint16_t length,
+    std::vector<uint8_t> &data)
+{
+    if (!isRead) {
+        device.endpointOut[0] = data;
+        return VR_OK;
+    }
+    std::vector<uint8_t> response;
+    auto iter = device.endpointIn.find(0);
+    if (iter != device.endpointIn.end()) {
+        response = iter->second;
+    }
+    data = Truncate(response, length);
+    return VR_OK;
 }
 
 void VirtualDeviceStore::FeedIn(

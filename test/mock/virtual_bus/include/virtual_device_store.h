@@ -93,6 +93,10 @@ public:
 private:
     static std::string Key(uint8_t busNum, uint8_t devAddr);
     int32_t ReadLocked(VirtualDevice &device, uint8_t endpointAddress, int32_t length, std::vector<uint8_t> &data);
+    int32_t HandleStandardRequest(VirtualDevice &device, uint8_t request, uint16_t value, uint16_t length,
+        std::vector<uint8_t> &data);
+    int32_t HandleGetDescriptor(VirtualDevice &device, uint16_t value, uint16_t length, std::vector<uint8_t> &data);
+    int32_t HandleClassRequest(VirtualDevice &device, bool isRead, uint16_t length, std::vector<uint8_t> &data);
 
     std::mutex mutex_;
     std::map<std::string, VirtualDevice> devices_;

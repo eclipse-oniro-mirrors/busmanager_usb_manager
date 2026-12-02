@@ -23,8 +23,8 @@
 #include <new>
 #include <string>
 
-#include "hdf_base.h"
 #include "fake_remote_object.h"
+#include "hdf_base.h"
 #include "ipc_object_stub.h"
 #include "usb_errors.h"
 #include "usb_manager_subscriber.h"
@@ -65,7 +65,7 @@ void VirtualBusTest::SetUp()
     service_->usbPortManager_->usbManagerSubscriber_ = new (std::nothrow) UsbManagerSubscriber();
     ASSERT_NE(service_->usbPortManager_->usbManagerSubscriber_, nullptr);
     ASSERT_EQ(service_->usbPortManager_->usbPortInterface_->BindUsbdPortSubscriber(
-                  service_->usbPortManager_->usbManagerSubscriber_), HDF_SUCCESS);
+        service_->usbPortManager_->usbManagerSubscriber_), HDF_SUCCESS);
 #endif // USB_MANAGER_FEATURE_PORT
 
     auto serialManager = std::make_shared<OHOS::SERIAL::SerialManager>();

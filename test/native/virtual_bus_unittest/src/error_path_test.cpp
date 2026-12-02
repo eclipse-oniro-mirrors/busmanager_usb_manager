@@ -16,6 +16,7 @@
 #include <gtest/gtest.h>
 
 #include <atomic>
+#include <functional>
 #include <thread>
 #include <vector>
 
@@ -31,6 +32,18 @@ namespace OHOS {
 namespace USB {
 namespace Virtual {
 class ErrorPathTest : public VirtualBusTest {};
+
+namespace {
+void QueryDevices(const sptr<UsbService> &service, std::atomic<int32_t> &failures)
+{
+    for (int32_t round = 0; round < VUSB_VALUE_e100; ++round) {
+        std::vector<UsbDevice> devices;
+        if (service->GetDevices(devices) != UEC_OK || devices.size() != 1) {
+            failures++;
+        }
+    }
+}
+} // namespace
 
 HWTEST_F(ErrorPathTest, Fault_OpenDevice_001, TestSize.Level1)
 {
@@ -112,14 +125,7 @@ HWTEST_F(ErrorPathTest, Concurrent_GetDevices_007, TestSize.Level1)
     std::atomic<int32_t> failures {0};
     std::vector<std::thread> threads;
     for (int32_t i = 0; i < VUSB_VALUE_e4; ++i) {
-        threads.emplace_back([this, &failures]() {
-            for (int32_t round = 0; round < VUSB_VALUE_e100; ++round) {
-                std::vector<UsbDevice> devices;
-                if (service_->GetDevices(devices) != UEC_OK || devices.size() != 1) {
-                    failures++;
-                }
-            }
-        });
+        threads.emplace_back(QueryDevices, service_, std::ref(failures));
     }
     for (auto &thread : threads) {
         thread.join();

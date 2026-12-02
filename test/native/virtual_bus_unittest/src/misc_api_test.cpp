@@ -34,8 +34,10 @@ class MiscApiTest : public VirtualBusTest {};
 
 HWTEST_F(MiscApiTest, Misc_KernelDriverUnknownDevice_001, TestSize.Level1)
 {
-    EXPECT_EQ(service_->UsbAttachKernelDriver(VUSB_UNKNOWN_BUS_NUM, VUSB_UNKNOWN_DEV_ADDR, 0), UEC_SERVICE_PERMISSION_DENIED);
-    EXPECT_EQ(service_->UsbDetachKernelDriver(VUSB_UNKNOWN_BUS_NUM, VUSB_UNKNOWN_DEV_ADDR, 0), UEC_SERVICE_PERMISSION_DENIED);
+    EXPECT_EQ(service_->UsbAttachKernelDriver(VUSB_UNKNOWN_BUS_NUM, VUSB_UNKNOWN_DEV_ADDR, 0),
+        UEC_SERVICE_PERMISSION_DENIED);
+    EXPECT_EQ(service_->UsbDetachKernelDriver(VUSB_UNKNOWN_BUS_NUM, VUSB_UNKNOWN_DEV_ADDR, 0),
+        UEC_SERVICE_PERMISSION_DENIED);
 }
 
 HWTEST_F(MiscApiTest, Misc_BulkReadUnknownDevice_002, TestSize.Level1)

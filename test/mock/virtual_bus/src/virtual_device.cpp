@@ -61,7 +61,7 @@ void PushUtf16Le(std::vector<uint8_t> &buffer, const std::string &utf8)
             buffer.push_back(static_cast<uint8_t>((code >> VUSB_VALUE_e8) & VUSB_HEX_FF));
         } else {
             code -= VUSB_HEX_10000;
-            uint16_t high = static_cast<uint16_t>(VUSB_HEX_D800 + (code >> VUSB_VALUE_e10));
+            uint16_t high = static_cast<uint16_t>(VUSB_UTF16_SURROGATE_BASE + (code >> VUSB_VALUE_e10));
             uint16_t low = static_cast<uint16_t>(VUSB_HEX_DC00 + (code & VUSB_HEX_3FF));
             buffer.push_back(static_cast<uint8_t>(high & VUSB_HEX_FF));
             buffer.push_back(static_cast<uint8_t>((high >> VUSB_VALUE_e8) & VUSB_HEX_FF));

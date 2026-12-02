@@ -16,6 +16,11 @@
 #include "accesstoken_kit.h"
 #include "ipc_skeleton.h"
 
+namespace {
+constexpr char TEST_BUNDLE_NAME[] = "ohos.test.usb";
+constexpr int32_t TEST_USER_ID = 100;
+} // namespace
+
 namespace OHOS {
 uint32_t IPCSkeleton::GetCallingTokenID()
 {
@@ -32,8 +37,8 @@ namespace AccessToken {
 int AccessTokenKit::GetHapTokenInfo(AccessTokenID tokenID, HapTokenInfo &hapTokenInfoRes)
 {
     (void)tokenID;
-    hapTokenInfoRes.bundleName = "ohos.test.usbmanager";
-    hapTokenInfoRes.userID = 100;
+    hapTokenInfoRes.bundleName = TEST_BUNDLE_NAME;
+    hapTokenInfoRes.userID = TEST_USER_ID;
     return 0;
 }
 
