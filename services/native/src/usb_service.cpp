@@ -1101,9 +1101,7 @@ int32_t UsbService::ClaimInterfaceExclusive(uint8_t busNum, uint8_t devAddr, uin
         if (it != claimStateMap_.end()) {
             if (it->second.exclusiveOwner == tokenId) {
                 isRepeat = true;
-            } else if (it->second.exclusiveOwner != 0) {
-                return UEC_INTERFACE_BUSY;
-            } else if (it->second.normalClaimed) {
+            } else if (it->second.exclusiveOwner != 0 || it->second.normalClaimed) {
                 return UEC_INTERFACE_BUSY;
             }
         }
