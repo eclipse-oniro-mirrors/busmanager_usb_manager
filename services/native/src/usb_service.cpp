@@ -1092,20 +1092,8 @@ int32_t UsbService::ClaimInterfaceExclusive(uint8_t busNum, uint8_t devAddr, uin
     if (usbHostManager_ == nullptr) {
         return UEC_SERVICE_INVALID_VALUE;
     }
-    if (cb == nullptr) {
-        USB_HILOGE(MODULE_USB_HOST, "ClaimInterfaceExclusive cb is nullptr");
-        return UEC_SERVICE_INVALID_VALUE;
-    }
     uint32_t tokenId = IPCSkeleton::GetCallingTokenID();
     std::string key = MakeClaimKey(busNum, devAddr, interfaceid);
-
-    sptr<ClaimDeathRecipient> recipient =
-        new ClaimDeathRecipient(busNum, devAddr, interfaceid, tokenId);
-    if (recipient == nullptr || !cb->AsObject()->AddDeathRecipient(recipient)) {
-        USB_HILOGE(MODULE_USB_HOST, "ClaimInterfaceExclusive add DeathRecipient failed");
-        return UEC_SERVICE_ADD_DEATH_RECIPIENT_FAILED;
-    }
-
     bool isRepeat = false;
     {
         std::lock_guard<std::mutex> guard(claimMutex_);
@@ -1113,10 +1101,21 @@ int32_t UsbService::ClaimInterfaceExclusive(uint8_t busNum, uint8_t devAddr, uin
         if (it != claimStateMap_.end()) {
             if (it->second.exclusiveOwner == tokenId) {
                 isRepeat = true;
-            } else if (it->second.exclusiveOwner != 0 || it->second.normalClaimed) {
-                cb->AsObject()->RemoveDeathRecipient(recipient);
+            } else if (it->second.exclusiveOwner != 0) {
+                return UEC_INTERFACE_BUSY;
+            } else if (it->second.normalClaimed) {
                 return UEC_INTERFACE_BUSY;
             }
+        }
+        if (cb == nullptr) {
+            USB_HILOGE(MODULE_USB_HOST, "ClaimInterfaceExclusive cb is nullptr");
+            return UEC_SERVICE_INVALID_VALUE;
+        }
+        sptr<ClaimDeathRecipient> recipient =
+            new ClaimDeathRecipient(busNum, devAddr, interfaceid, tokenId);
+        if (recipient == nullptr || !cb->AsObject()->AddDeathRecipient(recipient)) {
+            USB_HILOGE(MODULE_USB_HOST, "ClaimInterfaceExclusive add DeathRecipient failed");
+            return UEC_SERVICE_ADD_DEATH_RECIPIENT_FAILED;
         }
         if (isRepeat) {
             if (it->second.notifyCallback != nullptr && it->second.claimRecipient != nullptr) {
