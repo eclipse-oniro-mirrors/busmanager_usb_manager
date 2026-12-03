@@ -228,6 +228,7 @@ int32_t UsbAccessoryManager::ProcessAccessoryStart(int32_t curFunc, int32_t curA
         std::vector<std::string> accessorys;
         GetAccessoryInfo(accessorys);
         this->accessory.SetAccessory(accessorys);
+        this->originalSerialNumber_ = this->accessory.GetSerialNumber();
         std::string hashSerial = SerialValueHash(this->accessory.GetSerialNumber());
         this->accessory.SetSerialNumber(hashSerial);
         Want want;
@@ -522,7 +523,7 @@ int32_t UsbAccessoryManager::GetAccessorySerialNumber(const USBAccessory &access
         compare(this->accessory.GetVersion(), access.GetVersion()) &&
         (compare(this->accessory.GetSerialNumber(), access.GetSerialNumber()) ||
         compare(bundleName + this->accessory.GetSerialNumber(), access.GetSerialNumber()))) {
-        serialValue = access.GetManufacturer() + access.GetProduct() + access.GetVersion() + access.GetSerialNumber();
+        serialValue = access.GetManufacturer() + access.GetProduct() + access.GetVersion() + this->originalSerialNumber_;
         return UEC_OK;
     }
     return UEC_SERVICE_ACCESSORY_NOT_MATCH;
