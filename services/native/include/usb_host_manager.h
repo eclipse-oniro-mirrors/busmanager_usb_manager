@@ -100,6 +100,8 @@ public:
     bool IsDynamicControlEnabled() const;
 #ifdef USB_SERVICE_TEST
     static void SetEdmEnabledForTest(int32_t value);
+    void TestTriggerBulkCallbackDeath(const HDI::Usb::V1_0::UsbDev &devInfo,
+        const HDI::Usb::V1_0::UsbPipe &pipe, uint32_t callerTokenId);
 #endif // USB_SERVICE_TEST
     void InitDynamicControlEnabled(bool enabled);
     // Applies to all non-HUB devices; caller must not hold devicesMutex_.
@@ -234,6 +236,19 @@ private:
     bool IsDevicePresent(uint8_t busNum, uint8_t devAddr);
     void LoadEdmService();
     void RemoveBulkCallbackByDevice(uint8_t busNum, uint8_t devAddr);
+#ifdef USB_MANAGER_PASS_THROUGH
+    // Caller must hold hdiCbMutex_.
+    int32_t RegBulkCallbackPassthrough(const std::string &devKey, const HDI::Usb::V1_0::UsbDev &devInfo,
+        const HDI::Usb::V1_0::UsbPipe &pipe, const sptr<IRemoteObject> &cb, uint32_t callerTokenId);
+    int32_t UnRegBulkCallbackPassthrough(const std::string &devKey, const HDI::Usb::V1_0::UsbDev &devInfo,
+        const HDI::Usb::V1_0::UsbPipe &pipe, uint32_t callerTokenId);
+#else
+    // Caller must hold hdiCbMutex_.
+    int32_t RegBulkCallbackHdi(const std::string &devKey, const HDI::Usb::V1_0::UsbDev &devInfo,
+        const HDI::Usb::V1_0::UsbPipe &pipe, const sptr<IRemoteObject> &cb, uint32_t callerTokenId);
+    int32_t UnRegBulkCallbackHdi(const std::string &devKey, const HDI::Usb::V1_0::UsbDev &devInfo,
+        const HDI::Usb::V1_0::UsbPipe &pipe, uint32_t callerTokenId);
+#endif // USB_MANAGER_PASS_THROUGH
     MAP_STR_DEVICE devices_;
     SystemAbility *systemAbility_;
     bool isPermTypePolicy_ = false;
@@ -260,6 +275,19 @@ private:
         UsbHostManager *service_;
         const sptr<IRemoteObject> cb_;
     };
+    class BulkCallbackDeathRecipient : public IRemoteObject::DeathRecipient {
+    public:
+        BulkCallbackDeathRecipient(const HDI::Usb::V1_0::UsbDev &devInfo, const HDI::Usb::V1_0::UsbPipe &pipe,
+            UsbHostManager *service, uint32_t callerTokenId)
+            : devInfo_(devInfo), pipe_(pipe), service_(service), callerTokenId_(callerTokenId) {};
+        ~BulkCallbackDeathRecipient() {};
+        void OnRemoteDied(const wptr<IRemoteObject> &object) override;
+    private:
+        const HDI::Usb::V1_0::UsbDev devInfo_;
+        const HDI::Usb::V1_0::UsbPipe pipe_;
+        UsbHostManager *service_;
+        uint32_t callerTokenId_;
+    };
     class UsbEdmLoadCallback : public SystemAbilityLoadCallbackStub {
     public:
         void OnLoadSystemAbilitySuccess(int32_t systemAbilityId, const sptr<IRemoteObject>& remoteObject) override;
@@ -278,6 +306,8 @@ private:
         uint32_t ownerTokenId = 0;
         HDI::Usb::V2_0::UsbDev dev {};
         HDI::Usb::V2_0::UsbPipe pipe {};
+        sptr<IRemoteObject> remoteCb;
+        sptr<BulkCallbackDeathRecipient> deathRecipient;
     };
     std::map<std::string, UsbHostHdiBulkCallbackInfo> usbHostHdiCbMap_;
     sptr<UsbManagerSubscriber> usbManagerSubscriber_;
@@ -288,6 +318,8 @@ private:
         uint32_t ownerTokenId = 0;
         HDI::Usb::V1_0::UsbDev dev {};
         HDI::Usb::V1_0::UsbPipe pipe {};
+        sptr<IRemoteObject> remoteCb;
+        sptr<BulkCallbackDeathRecipient> deathRecipient;
     };
     std::map<std::string, HdiBulkCallbackInfo> hdiCbMap_;
 #endif // USB_MANAGER_PASS_THROUGH

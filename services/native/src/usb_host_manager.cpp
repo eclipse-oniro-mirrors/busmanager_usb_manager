@@ -218,6 +218,26 @@ void UsbHostManager::UsbSubmitTransferDeathRecipient::OnRemoteDied(const wptr<IR
     }
 }
 
+void UsbHostManager::BulkCallbackDeathRecipient::OnRemoteDied(const wptr<IRemoteObject> &object)
+{
+    USB_HILOGI(MODULE_USB_HOST, "UsbHostManager BulkCallbackDeathRecipient enter");
+    int32_t ret = service_->UnRegBulkCallback(devInfo_, pipe_, callerTokenId_);
+    if (ret != UEC_OK) {
+        USB_HILOGE(MODULE_USB_HOST, "BulkCallbackDeathRecipient UnRegBulkCallback ret:%{public}d", ret);
+    }
+}
+
+#ifdef USB_SERVICE_TEST
+void UsbHostManager::TestTriggerBulkCallbackDeath(const HDI::Usb::V1_0::UsbDev &devInfo,
+    const HDI::Usb::V1_0::UsbPipe &pipe, uint32_t callerTokenId)
+{
+    sptr<BulkCallbackDeathRecipient> recipient =
+        new BulkCallbackDeathRecipient(devInfo, pipe, this, callerTokenId);
+    wptr<IRemoteObject> remoteWptr = nullptr;
+    recipient->OnRemoteDied(remoteWptr);
+}
+#endif // USB_SERVICE_TEST
+
 void UsbHostManager::UsbEdmLoadCallback::OnLoadSystemAbilitySuccess(
     int32_t systemAbilityId, const sptr<IRemoteObject>& remoteObject)
 {
@@ -1138,6 +1158,17 @@ int32_t UsbHostManager::RegBulkCallback(const HDI::Usb::V1_0::UsbDev &devInfo, c
     std::lock_guard<std::mutex> guard(hdiCbMutex_);
     std::string devKey = GetBulkCallbackKey(devInfo, pipe);
 #ifdef USB_MANAGER_PASS_THROUGH
+    return RegBulkCallbackPassthrough(devKey, devInfo, pipe, cb, callerTokenId);
+#else
+    return RegBulkCallbackHdi(devKey, devInfo, pipe, cb, callerTokenId);
+#endif // USB_MANAGER_PASS_THROUGH
+}
+
+#ifdef USB_MANAGER_PASS_THROUGH
+int32_t UsbHostManager::RegBulkCallbackPassthrough(const std::string &devKey,
+    const HDI::Usb::V1_0::UsbDev &devInfo, const HDI::Usb::V1_0::UsbPipe &pipe,
+    const sptr<IRemoteObject> &cb, uint32_t callerTokenId)
+{
     if (usbHostInterface_ == nullptr) {
         USB_HILOGE(MODULE_USB_HOST, "UsbHostManager::RegBulkCallback usbHostInterface_ is nullptr");
         return UEC_SERVICE_INVALID_VALUE;
@@ -1147,18 +1178,34 @@ int32_t UsbHostManager::RegBulkCallback(const HDI::Usb::V1_0::UsbDev &devInfo, c
         USB_HILOGE(MODULE_USB_HOST, "RegBulkCallback permission denied for dev:%{public}s", devKey.c_str());
         return UEC_SERVICE_PERMISSION_DENIED;
     }
+    if (existing != usbHostHdiCbMap_.end() && existing->second.remoteCb != nullptr &&
+        existing->second.deathRecipient != nullptr) {
+        existing->second.remoteCb->RemoveDeathRecipient(existing->second.deathRecipient);
+    }
+    sptr<BulkCallbackDeathRecipient> deathRecipient =
+        new BulkCallbackDeathRecipient(devInfo, pipe, this, callerTokenId);
+    if (!cb->AddDeathRecipient(deathRecipient)) {
+        USB_HILOGE(MODULE_USB_HOST, "RegBulkCallback add death recipient failed");
+        return UEC_SERVICE_INVALID_VALUE;
+    }
     sptr<HDI::Usb::V2_0::IUsbdBulkCallback> hdiCb = new UsbBulkCallbackImpl(cb);
     const HDI::Usb::V2_0::UsbDev &usbDev_ = reinterpret_cast<const HDI::Usb::V2_0::UsbDev &>(devInfo);
     const HDI::Usb::V2_0::UsbPipe &usbPipe_ = reinterpret_cast<const HDI::Usb::V2_0::UsbPipe &>(pipe);
     int32_t ret = usbHostInterface_->RegBulkCallback(usbDev_, usbPipe_, hdiCb);
     if (ret != UEC_OK) {
         USB_HILOGE(MODULE_USB_HOST, "RegBulkCallback error ret:%{public}d", ret);
+        cb->RemoveDeathRecipient(deathRecipient);
         return ret;
     }
-    UsbHostHdiBulkCallbackInfo info{hdiCb, callerTokenId, usbDev_, usbPipe_};
+    UsbHostHdiBulkCallbackInfo info{hdiCb, callerTokenId, usbDev_, usbPipe_, cb, deathRecipient};
     usbHostHdiCbMap_[devKey] = info;
     return UEC_OK;
+}
 #else
+int32_t UsbHostManager::RegBulkCallbackHdi(const std::string &devKey,
+    const HDI::Usb::V1_0::UsbDev &devInfo, const HDI::Usb::V1_0::UsbPipe &pipe,
+    const sptr<IRemoteObject> &cb, uint32_t callerTokenId)
+{
     if (usbd_ == nullptr) {
         USB_HILOGE(MODULE_USB_HOST, "UsbHostManager::usbd_ is nullptr");
         return UEC_SERVICE_INVALID_VALUE;
@@ -1168,28 +1215,49 @@ int32_t UsbHostManager::RegBulkCallback(const HDI::Usb::V1_0::UsbDev &devInfo, c
         USB_HILOGE(MODULE_USB_HOST, "RegBulkCallback permission denied for dev:%{public}s", devKey.c_str());
         return UEC_SERVICE_PERMISSION_DENIED;
     }
+    if (existing != hdiCbMap_.end() && existing->second.remoteCb != nullptr &&
+        existing->second.deathRecipient != nullptr) {
+        existing->second.remoteCb->RemoveDeathRecipient(existing->second.deathRecipient);
+    }
+    sptr<BulkCallbackDeathRecipient> deathRecipient =
+        new BulkCallbackDeathRecipient(devInfo, pipe, this, callerTokenId);
+    if (!cb->AddDeathRecipient(deathRecipient)) {
+        USB_HILOGE(MODULE_USB_HOST, "RegBulkCallback add death recipient failed");
+        return UEC_SERVICE_INVALID_VALUE;
+    }
     sptr<HDI::Usb::V1_0::IUsbdBulkCallback> hdiCb = new UsbdBulkCallbackImpl(cb);
     int32_t ret = usbd_->RegBulkCallback(devInfo, pipe, hdiCb);
     if (ret != UEC_OK) {
         USB_HILOGE(MODULE_USB_HOST, "RegBulkCallback error ret:%{public}d", ret);
+        cb->RemoveDeathRecipient(deathRecipient);
         return ret;
     }
-    HdiBulkCallbackInfo info{hdiCb, callerTokenId, devInfo, pipe};
+    HdiBulkCallbackInfo info{hdiCb, callerTokenId, devInfo, pipe, cb, deathRecipient};
     hdiCbMap_[devKey] = info;
     return UEC_OK;
-#endif // USB_MANAGER_PASS_THROUGH
 }
+#endif // USB_MANAGER_PASS_THROUGH
 
 int32_t UsbHostManager::UnRegBulkCallback(const HDI::Usb::V1_0::UsbDev &devInfo, const HDI::Usb::V1_0::UsbPipe &pipe,
     uint32_t callerTokenId)
 {
+    std::lock_guard<std::mutex> guard(hdiCbMutex_);
     std::string devKey = GetBulkCallbackKey(devInfo, pipe);
 #ifdef USB_MANAGER_PASS_THROUGH
+    return UnRegBulkCallbackPassthrough(devKey, devInfo, pipe, callerTokenId);
+#else
+    return UnRegBulkCallbackHdi(devKey, devInfo, pipe, callerTokenId);
+#endif // USB_MANAGER_PASS_THROUGH
+}
+
+#ifdef USB_MANAGER_PASS_THROUGH
+int32_t UsbHostManager::UnRegBulkCallbackPassthrough(const std::string &devKey,
+    const HDI::Usb::V1_0::UsbDev &devInfo, const HDI::Usb::V1_0::UsbPipe &pipe, uint32_t callerTokenId)
+{
     if (usbHostInterface_ == nullptr) {
         USB_HILOGE(MODULE_USB_HOST, "UsbHostManager::UnRegBulkCallback usbHostInterface_ is nullptr");
         return UEC_SERVICE_INVALID_VALUE;
     }
-    std::lock_guard<std::mutex> guard(hdiCbMutex_);
     auto it = usbHostHdiCbMap_.find(devKey);
     if (it == usbHostHdiCbMap_.end()) {
         USB_HILOGE(MODULE_USB_HOST, "UnRegBulkCallback not registered for dev:%{public}s", devKey.c_str());
@@ -1206,15 +1274,20 @@ int32_t UsbHostManager::UnRegBulkCallback(const HDI::Usb::V1_0::UsbDev &devInfo,
         USB_HILOGE(MODULE_USB_HOST, "UnRegBulkCallback error ret:%{public}d", ret);
         return ret;
     }
+    if (it->second.remoteCb != nullptr && it->second.deathRecipient != nullptr) {
+        it->second.remoteCb->RemoveDeathRecipient(it->second.deathRecipient);
+    }
     usbHostHdiCbMap_.erase(it);
     return UEC_OK;
+}
 #else
+int32_t UsbHostManager::UnRegBulkCallbackHdi(const std::string &devKey,
+    const HDI::Usb::V1_0::UsbDev &devInfo, const HDI::Usb::V1_0::UsbPipe &pipe, uint32_t callerTokenId)
+{
     if (usbd_ == nullptr) {
         USB_HILOGE(MODULE_USB_HOST, "UsbHostManager::usbd_ is nullptr");
         return UEC_SERVICE_INVALID_VALUE;
     }
-
-    std::lock_guard<std::mutex> guard(hdiCbMutex_);
     auto it = hdiCbMap_.find(devKey);
     if (it == hdiCbMap_.end()) {
         USB_HILOGE(MODULE_USB_HOST, "UnRegBulkCallback not registered for dev:%{public}s", devKey.c_str());
@@ -1229,10 +1302,13 @@ int32_t UsbHostManager::UnRegBulkCallback(const HDI::Usb::V1_0::UsbDev &devInfo,
         USB_HILOGE(MODULE_USB_HOST, "UnRegBulkCallback error ret:%{public}d", ret);
         return ret;
     }
+    if (it->second.remoteCb != nullptr && it->second.deathRecipient != nullptr) {
+        it->second.remoteCb->RemoveDeathRecipient(it->second.deathRecipient);
+    }
     hdiCbMap_.erase(it);
     return UEC_OK;
-#endif // USB_MANAGER_PASS_THROUGH
 }
+#endif // USB_MANAGER_PASS_THROUGH
 
 void UsbHostManager::RemoveBulkCallbackByDevice(uint8_t busNum, uint8_t devAddr)
 {
@@ -1250,6 +1326,9 @@ void UsbHostManager::RemoveBulkCallbackByDevice(uint8_t busNum, uint8_t devAddr)
                 USB_HILOGW(MODULE_USB_HOST, "clean hdi callback ret:%{public}d", ret);
             }
         }
+        if (it->second.remoteCb != nullptr && it->second.deathRecipient != nullptr) {
+            it->second.remoteCb->RemoveDeathRecipient(it->second.deathRecipient);
+        }
         it = usbHostHdiCbMap_.erase(it);
     }
 #else
@@ -1263,6 +1342,9 @@ void UsbHostManager::RemoveBulkCallbackByDevice(uint8_t busNum, uint8_t devAddr)
             if (ret != UEC_OK) {
                 USB_HILOGW(MODULE_USB_HOST, "clean hdi callback ret:%{public}d", ret);
             }
+        }
+        if (it->second.remoteCb != nullptr && it->second.deathRecipient != nullptr) {
+            it->second.remoteCb->RemoveDeathRecipient(it->second.deathRecipient);
         }
         it = hdiCbMap_.erase(it);
     }
