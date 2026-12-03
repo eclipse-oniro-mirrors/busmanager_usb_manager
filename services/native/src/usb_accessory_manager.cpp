@@ -523,7 +523,8 @@ int32_t UsbAccessoryManager::GetAccessorySerialNumber(const USBAccessory &access
         compare(this->accessory.GetVersion(), access.GetVersion()) &&
         (compare(this->accessory.GetSerialNumber(), access.GetSerialNumber()) ||
         compare(bundleName + this->accessory.GetSerialNumber(), access.GetSerialNumber()))) {
-        serialValue = access.GetManufacturer() + access.GetProduct() + access.GetVersion() + this->originalSerialNumber_;
+        serialValue = access.GetManufacturer() + access.GetProduct() + access.GetVersion() +
+            this->originalSerialNumber_;
         return UEC_OK;
     }
     return UEC_SERVICE_ACCESSORY_NOT_MATCH;
