@@ -69,6 +69,7 @@ private:
     std::string SerialValueHash(const std::string &serialValue);
     bool compare(const std::string &s1, const std::string &s2);
     USBAccessory accessory;
+    std::string originalSerialNumber_;
     int32_t accStatus_ {ACC_NONE};
     int32_t eventStatus_ = 0;
     int32_t curDeviceFunc_ = {UsbSrvSupport::FUNCTION_NONE};
