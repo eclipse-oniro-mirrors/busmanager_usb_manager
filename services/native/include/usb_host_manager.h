@@ -98,11 +98,6 @@ public:
     void ExecuteStrategy();
     // Does not take devicesMutex_.
     bool IsDynamicControlEnabled() const;
-#ifdef USB_SERVICE_TEST
-    static void SetEdmEnabledForTest(int32_t value);
-    void TestTriggerBulkCallbackDeath(const HDI::Usb::V1_0::UsbDev &devInfo,
-        const HDI::Usb::V1_0::UsbPipe &pipe, uint32_t callerTokenId);
-#endif // USB_SERVICE_TEST
     void InitDynamicControlEnabled(bool enabled);
     // Applies to all non-HUB devices; caller must not hold devicesMutex_.
     void SetAllNonHubDevicesAuthorized(bool authorized);

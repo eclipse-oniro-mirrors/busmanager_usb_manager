@@ -581,7 +581,6 @@ ohos_unittest("test_usbhostmanagercase") {
   ]
   defines = [
     "private=public",
-    "USB_SERVICE_TEST",
   ]
   if (usb_manager_pass_through) {
     defines += [

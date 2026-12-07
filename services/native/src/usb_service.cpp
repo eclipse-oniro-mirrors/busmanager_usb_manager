@@ -15,7 +15,6 @@
 
 #include "usb_service.h"
 
-#include <atomic>
 #include <cstdio>
 #include <filesystem>
 #include <iostream>
@@ -87,10 +86,6 @@ static const std::filesystem::path TTYACM_PATH = "/sys/class/tty";
 static const std::string TTYACM_PREFIX = "ttyACM";
 constexpr const pid_t ROOT_UID = 0;
 constexpr const pid_t EDM_UID = 3057;
-#ifdef USB_SERVICE_TEST
-// Test-only override: <0 uses the production token/UID checks, 0/1 forces the result.
-std::atomic<int32_t> g_callerValidForTest{-1};
-#endif // USB_SERVICE_TEST
 } // namespace
 auto g_serviceInstance = DelayedSpSingleton<UsbService>::GetInstance();
 const bool G_REGISTER_RESULT =
@@ -3692,21 +3687,8 @@ int32_t UsbService::DeviceEvent(const HDI::Usb::V1_0::USBDeviceInfo &info)
 }
 // LCOV_EXCL_STOP
 
-#ifdef USB_SERVICE_TEST
-void UsbService::SetCallerValidForTest(int32_t value)
-{
-    g_callerValidForTest.store(value);
-}
-#endif // USB_SERVICE_TEST
-
 bool UsbService::IsCallerValid()
 {
-#ifdef USB_SERVICE_TEST
-    int32_t callerOverride = g_callerValidForTest.load();
-    if (callerOverride >= 0) {
-        return callerOverride == 1;
-    }
-#endif // USB_SERVICE_TEST
     AccessTokenID callerToken = IPCSkeleton::GetCallingTokenID();
     auto callerTokenType = AccessTokenKit::GetTokenType(callerToken);
     if (callerTokenType == TypeATokenTypeEnum::TOKEN_NATIVE) {
