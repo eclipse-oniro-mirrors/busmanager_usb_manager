@@ -26,6 +26,12 @@ declare_args() {
   usb_manager_peripheral_fault_notifier = false
   usb_manager_feature_metrics_enable = false
   usb_manager_feature_support_cli = false
+  # Test-only build support: exposes HDI injection hooks (UsbHdiProvider setters,
+  # UsbService::InitForTest). Never enabled for production products.
+  usb_manager_test_support = false
+  # Enables LLVM source-based coverage only for the virtual USB bus test
+  # target (usb_service sources plus the test harness).
+  usb_manager_virtual_bus_coverage = false
 }
 
 if (defined(global_parts_info) && defined(global_parts_info.hdf_external_device_manager)) {
