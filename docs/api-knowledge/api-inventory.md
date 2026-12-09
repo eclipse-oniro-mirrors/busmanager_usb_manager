@@ -1,6 +1,6 @@
 # usb_manager API清单
 
-本模块全部对外API面的盘点。共6类API面（Inner API / SA IPC / HDI消费面 / NDK（Native Development Kit）-CAPI / NAPI-ArkTS与Taihe / CLI与配置声明）、16个API组。
+本模块全部对外API面的盘点。共6类API面（Inner API / SA IPC / HDI消费面 / Native Development Kit-CAPI / NAPI-ArkTS与Taihe / CLI与配置声明）、16个API组。
 
 > 源码基线：`9027258f9214437b8216613106c9030264957609`。
 > 每组的契约详情见 [API实体知识](usbmgr-Api.md)；本页只回答"有什么、给谁用、多稳定"。
@@ -12,7 +12,7 @@
 | Inner API（C++ innerkits） | `interfaces/innerkits/native/include`（22个头文件） | 本仓NAPI/CAPI/Taihe/CLI及系统进程（bundle.json声明inner_kit） | 需跨仓同步（platformsdk InnerAPI） | USB服务客户端 等8组 |
 | SA IPC接口（IDL） | `interfaces/innerkits` 4个IDL + `sa_profile` | 跨进程调用方（idl工具生成Proxy/Stub） | 线序冻结（IDL方法序即契约） | SA IPC契约（IUsbServer） |
 | HDI接口（消费侧） | 对 drivers_interface_usb 组件 v1_0/v1_1/v1_2/v2_0 与 serial v1_0 的依赖 | usb_service进程↔HDI驱动 | HDI版本化（定义在跨仓，本组只登记） | HDI消费面 |
-| NDK / CAPI | `interfaces/kits/capi/include/ohusb_manager.h` | 三方/系统应用（NDK） | API评审冻结 | CAPI（ohusb_manager） |
+| Native Development Kit / CAPI | `interfaces/kits/capi/include/ohusb_manager.h` | 三方/系统应用（Native Development Kit） | API评审冻结 | CAPI（ohusb_manager） |
 | NAPI / ArkTS / Taihe | `interfaces/kits/js/napi` 三模块 + `frameworks/ets/taihe/usb_manager` | 应用（@ohos.usbManager系列） | API评审冻结（d.ts本体在跨仓） | NAPI三模块（usbManager）、Taihe（ANI）面 |
 | CLI / 工具 | `tools/ohos-usbManager` | 开发者/调试（默认不编入） | 视工具定（版本随仓演进） | CLI查询工具（ohos-usbManager） |
 | 配置声明格式 | `etc/param`、`usbmgr.gni`、`sa_profile`、`bundle.json` | 配置编写者/构建系统/SA部署 | 视格式定 | 配置与特性声明 |
@@ -66,11 +66,11 @@
 | drivers_interface_usb:usb_idl_headers_1.2（v2_0头）+ v2_0/iusb_host_interface.h | v2_0 | usb_service.h直通模式（USB_MANAGER_PASS_THROUGH）消费 | HDI消费面 |
 | drivers_interface_usb:libserial_proxy_1.0 + serial/v1_0/serial_types.h | serial v1_0 | serial NAPI与usbsrv_client直连seriald | HDI消费面 |
 
-### 4. NDK / CAPI
+### 4. Native Development Kit / CAPI
 
 | d.ts / 头文件 | Kit归属 | syscap | 开放级别 | 条目 |
 |---|---|---|---|---|
-| `interfaces/kits/capi/include/ohusb_manager.h` | BasicServicesKit（安装于ndk目录，libohusb_manager.so） | SystemCapability.USB.USBManager | 公共API（NDK，@since 26.0.1）：7个函数+6个结构体+2枚举 | CAPI（ohusb_manager） |
+| `interfaces/kits/capi/include/ohusb_manager.h` | BasicServicesKit（安装于Native Development Kit目录，libohusb_manager.so） | SystemCapability.USB.USBManager | 公共API（Native Development Kit，@since 26.0.1）：7个函数+6个结构体+2枚举 | CAPI（ohusb_manager） |
 
 ### 5. NAPI / ArkTS / Taihe
 

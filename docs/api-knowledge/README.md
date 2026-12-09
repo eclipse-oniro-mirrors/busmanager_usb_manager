@@ -21,7 +21,7 @@
 |---|---|
 | 系统进程C++接入（约80方法门面） | [usbmgr-Api.md](usbmgr-Api.md) USB服务客户端（UsbSrvClient）节 |
 | SA 4201线序契约（IUsbServer.idl 74方法） | [usbmgr-Api.md](usbmgr-Api.md) SA IPC契约（IUsbServer）节 |
-| NDK（Native Development Kit）应用接入（BasicServicesKit 7函数） | [usbmgr-Api.md](usbmgr-Api.md) CAPI（ohusb_manager）节 |
+| Native Development Kit应用接入（BasicServicesKit 7函数） | [usbmgr-Api.md](usbmgr-Api.md) CAPI（ohusb_manager）节 |
 | ArkTS应用接入（usbManager/serial/usb三模块+Taihe） | [usbmgr-Api.md](usbmgr-Api.md) NAPI三模块节、Taihe（ANI）面节 |
 | 错误码速查（UEC_*/14400xxx/31400xxx/OH_USBMANAGER_*） | [api-conventions.md](api-conventions.md) 错误码节 |
 | 特性开关与编译裁剪 | [usbmgr-Api.md](usbmgr-Api.md) 配置与特性声明节 |

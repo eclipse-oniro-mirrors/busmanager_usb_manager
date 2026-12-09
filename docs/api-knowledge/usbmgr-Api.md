@@ -483,7 +483,7 @@
 
 | 子维度 | 内容 |
 |---|---|
-| 头文件与目标库 | `interfaces/kits/capi/include/ohusb_manager.h`（libohusb_manager.so，目标ohusb_manager，安装ndk目录，`interfaces/kits/capi/BUILD.gn`）；应用侧include写法 <BasicServicesKit/ohusb_manager.h>，kit=BasicServicesKit，syscap=SystemCapability.USB.USBManager，@since 26.0.1 |
+| 头文件与目标库 | `interfaces/kits/capi/include/ohusb_manager.h`（libohusb_manager.so，目标ohusb_manager，安装于Native Development Kit目录，`interfaces/kits/capi/BUILD.gn`）；应用侧include写法 <BasicServicesKit/ohusb_manager.h>，kit=BasicServicesKit，syscap=SystemCapability.USB.USBManager，@since 26.0.1 |
 | 关键方法 | 7个C函数：`OH_UsbManager_GetUsbDeviceList(devices, deviceCount)`（分配数组，须配Free）；`OH_UsbManager_FreeUsbDeviceList(devices, deviceCount)`（释放，null/0安全）；`OH_UsbManager_ConnectDevice(device, pipe)`（仅需busNum/devAddress字段）；`OH_UsbManager_HasPermission(deviceName, result)`；`OH_UsbManager_RequestPermission(deviceName, callback, userContext)`（**异步**，可能弹系统授权框）；`OH_UsbManager_GetFileDescriptor(pipe, fd)`（取fd做底层ioctl传输）；`OH_UsbManager_ClosePipe(pipe)` |
 | 数据类型 | C结构体：OH_UsbManager_UsbDevice/UsbConfig/UsbInterface/UsbEndpoint（自描述嵌套数组+count，字符串为const char*内部分配）；OH_UsbManager_UsbPipe（busNum+devAddress）；枚举 `OH_UsbManager_ErrorCode`（SUCCESS=0、PERMISSION_DENIED=14400001、SERVICE_EXCEPTION=14400004、NO_DEVICE=14400008、NO_MEMORY=14400009、IO_ERROR=14400012、INVALID_PARAMETER=14400014）与 `OH_UsbManager_RequestDirection`（TO_DEVICE=0/FROM_DEVICE=0x80）；回调类型 `OH_UsbManager_PermissionCallback(errorCode, result, userContext)` |
 | 获取方式 | 直接链接libohusb_manager.so调用（extern "C"）；实现层直接转 `UsbSrvClient`（ohusb_manager.cpp:245-410：GetDevices/OpenDeviceWithMonitor/HasRightEx/RequestRight/GetFileDescriptor/CloseEx） |
@@ -492,7 +492,7 @@
 
 | 子维度 | 内容 |
 |---|---|
-| 接口语义 | NDK（Native Development Kit）应用的设备枚举+连接+权限+fd最小闭环：**不含claim/bulk/控制传输**（传输由应用持fd自行ioctl，头文件注释明示low-level ioctl-based USB transfers）；GetUsbDeviceList返回的是**调用方须整体释放**的深分配结构（禁止逐字段free）；RequestPermission返回成功仅代表**请求受理**，授权结果经回调异步送达（受理≠授权） |
+| 接口语义 | Native Development Kit应用的设备枚举+连接+权限+fd最小闭环：**不含claim/bulk/控制传输**（传输由应用持fd自行ioctl，头文件注释明示low-level ioctl-based USB transfers）；GetUsbDeviceList返回的是**调用方须整体释放**的深分配结构（禁止逐字段free）；RequestPermission返回成功仅代表**请求受理**，授权结果经回调异步送达（受理≠授权） |
 | 典型调用流程 | GetUsbDeviceList → HasPermission(设备名"bus-dev") → 无权限则RequestPermission（异步回调）→ ConnectDevice → GetFileDescriptor → （应用自行ioctl传输）→ ClosePipe → FreeUsbDeviceList |
 | 前置条件 | USB服务在运行（否则SERVICE_EXCEPTION）；deviceName格式 `<busNum>-<devAddr>` |
 | 后置状态 | ClosePipe后pipe失效；泄漏未Free=内存泄漏（文档明示） |
@@ -513,7 +513,7 @@
 | 子维度 | 内容 |
 |---|---|
 | 上游依赖 | UsbSrvClient（OpenDeviceWithMonitor路径，death monitor自动清连接） |
-| 下游影响 | NDK三方应用访问USB的标准入口（BasicServicesKit） |
+| 下游影响 | Native Development Kit三方应用访问USB的标准入口（BasicServicesKit） |
 | 平级关联 | NAPI `@ohos.usbManager`（ArkTS面，能力更全含claim/transfer）；CAPI刻意只暴露最小面+fd直通路线 |
 
 ### 代码与符号

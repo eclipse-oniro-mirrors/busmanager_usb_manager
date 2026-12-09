@@ -5,11 +5,11 @@
 > 源码基线：`9027258f9214437b8216613106c9030264957609`。
 > 单API契约见 [API实体知识](usbmgr-Api.md)；新增API规范见 [api-conventions.md](api-conventions.md)。
 
-## 场景：NDK（Native Development Kit）应用枚举并连接USB设备
+## 场景：Native Development Kit应用枚举并连接USB设备
 
 | 子维度 | 内容 |
 |---|---|
-| 需求描述 | 三方/系统NDK应用需要发现USB设备、获得用户授权并建立连接后续自行ioctl传输。SDD设计先定三件事：调用方身份（NDK CABI，无ohos.permission前置）、权限（设备right弹窗体系）、同步/异步边界（RequestPermission是唯一异步点） |
+| 需求描述 | 三方/系统Native Development Kit应用需要发现USB设备、获得用户授权并建立连接后续自行ioctl传输。SDD设计先定三件事：调用方身份（Native Development Kit的C ABI，无ohos.permission前置）、权限（设备right弹窗体系）、同步/异步边界（RequestPermission是唯一异步点） |
 | 涉及API | CAPI组：`OH_UsbManager_GetUsbDeviceList`/`OH_UsbManager_FreeUsbDeviceList`/`OH_UsbManager_HasPermission`/`OH_UsbManager_RequestPermission`/`OH_UsbManager_ConnectDevice`/`OH_UsbManager_GetFileDescriptor`/`OH_UsbManager_ClosePipe`（见 [usbmgr-Api.md](usbmgr-Api.md) CAPI节） |
 | 用法骨架 | 见下方代码（对照 `test/native/service_unittest/src/ohusb_manager_capi_device_test.cpp`） |
 | 约束检查点 | ①GetUsbDeviceList的返回结构必须整体Free，禁止逐字段free；②deviceName格式为 busNum-devAddr；③RequestPermission返回SUCCESS仅是受理，授权结果看回调result；④回调线程非调用线程；⑤ConnectDevice只需device的busNum/devAddress两个字段；⑥ClosePipe之后pipe失效，重复close返回SERVICE_EXCEPTION |

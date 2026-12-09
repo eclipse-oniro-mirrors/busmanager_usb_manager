@@ -34,7 +34,7 @@
 - **符号边界**：`interfaces/innerkits/usbsrv_client.map` 仅导出 `OHOS::USB` 命名空间符号（local: *）；新增对外符号勿落全局命名空间。NAPI模块符号边界 `interfaces/kits/js/napi/usbmanager.versionscript`。
 - **枚举与ID**：SA ID 4201登记在samgr仓system_ability_definition.h（跨仓）；`usb_srv_support.h` 的Function位值与NAPI FunctionType、d.ts枚举值三方同源——改一处必核三处。bundle.json inner_kits头三件（usb_srv_client.h、usb_interface_type.h、iusb_srv.h）是对外头清单，头文件改名=破坏InnerAPI契约。
 - **HDI版本化**：消费头/代理版本（usb_idl_headers、libusb_proxy_1.1/1.2、v2_0、libserial_proxy_1.0）升级须与 `sa_profile/4201.json` 的min_hdi_proxy_version一致；pass_through开关切换改变整个交互层（AGENTS.md要求先确认）。
-- **NDK（Native Development Kit）/公共API**：CAPI与d.ts走SDK API评审：新函数标注@since（当前CAPI为26.0.1）；d.ts在跨仓 interface/sdk_c，本仓实现侧（NAPI导出、taihe IDL）变更必须与跨仓d.ts同步评审——三处（NAPI desc、taihe IDL、跨仓d.ts）一次变更内对齐。
+- **Native Development Kit/公共API**：CAPI与d.ts走SDK API评审：新函数标注@since（当前CAPI为26.0.1）；d.ts在跨仓 interface/sdk_c，本仓实现侧（NAPI导出、taihe IDL）变更必须与跨仓d.ts同步评审——三处（NAPI desc、taihe IDL、跨仓d.ts）一次变更内对齐。
 - **兼容旧面**：`@ohos.usb` 旧入口依赖usb垫片转发libusbmanager.z.so的UsbInit符号（usb_middle.cpp:46）——重命名UsbInit或拆libusbmanager.z.so导出面会静默断掉旧应用。
 
 ## syscap与产品适配
