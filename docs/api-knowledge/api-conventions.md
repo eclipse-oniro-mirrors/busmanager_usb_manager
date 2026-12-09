@@ -8,8 +8,8 @@
 ## 命名与风格
 
 - C++（Inner API）：命名空间 `OHOS::USB`；类PascalCase（UsbSrvClient/USBDevicePipe）；方法PascalCase（GetDevices/ClaimInterface）；成员snake_case带下划线后缀（proxy_/mutex_）；新增对外类放 `interfaces/innerkits/native/include`，实现放 `interfaces/innerkits/native/src` 并登记进 `interfaces/innerkits/BUILD.gn` 的usbsrv_client目标sources。
-- CAPI：C接口统一 `OH_UsbManager_` 前缀+动词（OH_UsbManager_GetUsbDeviceList）；类型 `OH_UsbManager_` 前缀结构体；错误码 `OH_USBMANAGER_` 前缀枚举值；头文件唯一入口 `interfaces/kits/capi/include/ohusb_manager.h`，每个函数必须带完整doxygen注释（@param/@return/@since，当前基线全量满足）。
-- NAPI：JS函数camelCase（getDevices/usbSubmitTransfer）；模块注册名固定 usbManager/serial/usb（nm_modname，usbmanager_middle.cpp:25、serial_middle.cpp:24、usb_middle.cpp:30——改名即断旧应用import）；导出集中登记在 `interfaces/kits/js/napi/src/usb_info.cpp` 与 `serial_info.cpp` 的desc数组。
+- CAPI：C接口统一 `OH_UsbManager_` 前缀+动词（`OH_UsbManager_GetUsbDeviceList`）；类型 `OH_UsbManager_` 前缀结构体；错误码 `OH_USBMANAGER_` 前缀枚举值；头文件唯一入口 `interfaces/kits/capi/include/ohusb_manager.h`，每个函数必须带完整doxygen注释（@param/@return/@since，当前基线全量满足）。
+- NAPI：JS函数camelCase（getDevices/usbSubmitTransfer）；模块注册名固定 `usbManager`/`serial`/`usb`（nm_modname，usbmanager_middle.cpp:25、serial_middle.cpp:24、usb_middle.cpp:30——改名即断旧应用import）；导出集中登记在 `interfaces/kits/js/napi/src/usb_info.cpp` 与 `serial_info.cpp` 的desc数组。
 - Taihe：IDL函数名与d.ts面一致（camelCase）；taihe文件仅放 `frameworks/ets/taihe/usb_manager/idl`；`@gen_promise` 注解控制Promise形态。
 - 宏前缀：特性宏统一 `USB_MANAGER_FEATURE_HOST`、`USB_MANAGER_FEATURE_DEVICE`、`USB_MANAGER_FEATURE_PORT`（defines，`interfaces/innerkits/BUILD.gn`），gni开关名统一 `usb_manager_*`（`usbmgr.gni` declare_args）。
 
@@ -35,11 +35,11 @@
 - **枚举与ID**：SA ID 4201登记在samgr仓system_ability_definition.h（跨仓）；`usb_srv_support.h` 的Function位值与NAPI FunctionType、d.ts枚举值三方同源——改一处必核三处。bundle.json inner_kits头三件（usb_srv_client.h、usb_interface_type.h、iusb_srv.h）是对外头清单，头文件改名=破坏InnerAPI契约。
 - **HDI版本化**：消费头/代理版本（usb_idl_headers、libusb_proxy_1.1/1.2、v2_0、libserial_proxy_1.0）升级须与 `sa_profile/4201.json` 的min_hdi_proxy_version一致；pass_through开关切换改变整个交互层（AGENTS.md要求先确认）。
 - **Native Development Kit/公共API**：CAPI与d.ts走SDK API评审：新函数标注@since（当前CAPI为26.0.1）；d.ts在跨仓 interface/sdk_c，本仓实现侧（NAPI导出、taihe IDL）变更必须与跨仓d.ts同步评审——三处（NAPI desc、taihe IDL、跨仓d.ts）一次变更内对齐。
-- **兼容旧面**：`@ohos.usb` 旧入口依赖usb垫片转发libusbmanager.z.so的UsbInit符号（usb_middle.cpp:46）——重命名UsbInit或拆libusbmanager.z.so导出面会静默断掉旧应用。
+- **兼容旧面**：`@ohos.usb` 旧入口依赖usb垫片转发`libusbmanager.z.so`的UsbInit符号（usb_middle.cpp:46）——重命名UsbInit或拆`libusbmanager.z.so`导出面会静默断掉旧应用。
 
 ## syscap与产品适配
 
-- syscap声明：`bundle.json` 两项——SystemCapability.USB.USBManager与SystemCapability.USB.USBManager.Serial；新增公共API须归入既有syscap或走syscap新增流程；serial面API以Serial syscap裁剪（NAPI serial模块独立安装目录module/usbmanager）。
+- syscap声明：`bundle.json` 两项——`SystemCapability.USB.USBManager`与`SystemCapability.USB.USBManager.Serial`；新增公共API须归入既有syscap或走syscap新增流程；serial面API以Serial syscap裁剪（NAPI serial模块独立安装目录module/usbmanager）。
 - 适配范围：adapted_system_type仅standard；产品通过build args覆盖 `usbmgr.gni` 特性开关裁剪API面（host/device/port默认true、cli默认false、pass_through默认true）——**开关与IDL [macrodef]必须联动**：IDL方法宏标注的宏名要与BUILD.gn defines一致，产品关掉特性而IDL未裁=编译产物与服务能力错位。
 - 特性开关行为验证：开关变更需两种取值各编译一次（AGENTS.md验证要求）。
 

@@ -13,7 +13,7 @@
 | SA IPC接口（IDL） | `interfaces/innerkits` 4个IDL + `sa_profile` | 跨进程调用方（idl工具生成Proxy/Stub） | 线序冻结（IDL方法序即契约） | SA IPC契约（IUsbServer） |
 | HDI接口（消费侧） | 对 drivers_interface_usb 组件 v1_0/v1_1/v1_2/v2_0 与 serial v1_0 的依赖 | usb_service进程↔HDI驱动 | HDI版本化（定义在跨仓，本组只登记） | HDI消费面 |
 | Native Development Kit / CAPI | `interfaces/kits/capi/include/ohusb_manager.h` | 三方/系统应用（Native Development Kit） | API评审冻结 | CAPI（ohusb_manager） |
-| NAPI / ArkTS / Taihe | `interfaces/kits/js/napi` 三模块 + `frameworks/ets/taihe/usb_manager` | 应用（@ohos.usbManager系列） | API评审冻结（d.ts本体在跨仓） | NAPI三模块（usbManager）、Taihe（ANI）面 |
+| NAPI / ArkTS / Taihe | `interfaces/kits/js/napi` 三模块 + `frameworks/ets/taihe/usb_manager` | 应用（`@ohos.usbManager`系列） | API评审冻结（d.ts本体在跨仓） | NAPI三模块（usbManager）、Taihe（ANI）面 |
 | CLI / 工具 | `tools/ohos-usbManager` | 开发者/调试（默认不编入） | 视工具定（版本随仓演进） | CLI查询工具（ohos-usbManager） |
 | 配置声明格式 | `etc/param`、`usbmgr.gni`、`sa_profile`、`bundle.json` | 配置编写者/构建系统/SA部署 | 视格式定 | 配置与特性声明 |
 
@@ -74,20 +74,20 @@
 
 ### 5. NAPI / ArkTS / Taihe
 
-d.ts本体在跨仓 interface/sdk_c（@ohos.usb.d.ts、@ohos.usbManager.d.ts、@ohos.usbManager.serial.d.ts），本仓只登记kit归属与实现侧：
+d.ts本体在跨仓 interface/sdk_c（`@ohos.usb.d.ts`、`@ohos.usbManager.d.ts`、`@ohos.usbManager.serial.d.ts`），本仓只登记kit归属与实现侧：
 
 | 实现侧 | 模块名/产物 | 导出面 | 开放级别 | 条目 |
 |---|---|---|---|---|
-| `interfaces/kits/js/napi/src/usbmanager_middle.cpp` + usb_info.cpp | usbManager（libusbmanager.z.so，安装module目录，版本脚本 `interfaces/kits/js/napi/usbmanager.versionscript`） | 48个函数（getDevices/connectDevice/hasRight/requestRight/bulkTransfer/usbSubmitTransfer/串口外的设备侧与管控面）+ 10组枚举 | 公共API+系统API混合（管控类为系统API） | NAPI三模块（usbManager） |
+| `interfaces/kits/js/napi/src/usbmanager_middle.cpp` + usb_info.cpp | `usbManager`（`libusbmanager.z.so`，安装module目录，版本脚本 `interfaces/kits/js/napi/usbmanager.versionscript`） | 48个函数（getDevices/connectDevice/hasRight/requestRight/bulkTransfer/usbSubmitTransfer/串口外的设备侧与管控面）+ 10组枚举 | 公共API+系统API混合（管控类为系统API） | NAPI三模块（usbManager） |
 | `interfaces/kits/js/napi/src/serial_middle.cpp` + serial_info.cpp | serial（安装module/usbmanager目录） | 13个函数（getPortList/open/close/read/readSync/write/writeSync/getAttribute/setAttribute/hasSerialRight/requestSerialRight/addSerialRight/cancelSerialRight） | 公共API+系统API（addSerialRight为系统API） | NAPI三模块（usbManager） |
-| `interfaces/kits/js/napi/src/usb_middle.cpp` | usb（垫片so） | 无自有实现：dlopen libusbmanager.z.so 转发 UsbInit 注册函数，承载旧 @ohos.usb 入口 | 公共API（兼容面） | NAPI三模块（usb兼容垫片） |
-| `frameworks/ets/taihe/usb_manager/idl/ohos.usbManager.taihe` 与 `frameworks/ets/taihe/usb_manager/idl/ohos.usbManager.serial.taihe` | usb_manager_taihe_native.z（shlib_type ani）+ /system/framework/usb_manager_abc.abc、usbmanager_serial_abc.abc | @ohos.usbManager 与 @ohos.usbManager.serial 的ArkTS原生（ANI）实现 | 与对应d.ts同面（API评审冻结） | Taihe（ANI）面 |
+| `interfaces/kits/js/napi/src/usb_middle.cpp` | usb（垫片so） | 无自有实现：dlopen `libusbmanager.z.so` 转发 UsbInit 注册函数，承载旧 @ohos.usb 入口 | 公共API（兼容面） | NAPI三模块（usb兼容垫片） |
+| `frameworks/ets/taihe/usb_manager/idl/ohos.usbManager.taihe` 与 `frameworks/ets/taihe/usb_manager/idl/ohos.usbManager.serial.taihe` | usb_manager_taihe_native.z（shlib_type ani）+ /system/framework/usb_manager_abc.abc、usbmanager_serial_abc.abc | `@ohos.usbManager` 与 `@ohos.usbManager.serial` 的ArkTS原生（ANI）实现 | 与对应d.ts同面（API评审冻结） | Taihe（ANI）面 |
 
 ### 6. CLI / 工具
 
 | 工具 | 入口 | 子命令/用法 | 说明 | 条目 |
 |---|---|---|---|---|
-| ohos-usbManager | `tools/ohos-usbManager/src/usb_cli.cpp`（安装 /system/bin/cli_tool/executable） | get-device-list / get-accessory-list / get-serial-list（均支持 --help/--version） | 只读查询工具，内部直接调UsbSrvClient；由 `usb_manager_feature_support_cli` 特性开关控制（默认false） | CLI查询工具（ohos-usbManager） |
+| `ohos-usbManager` | `tools/ohos-usbManager/src/usb_cli.cpp`（安装 /system/bin/cli_tool/executable） | get-device-list / get-accessory-list / get-serial-list（均支持 --help/--version） | 只读查询工具，内部直接调UsbSrvClient；由 `usb_manager_feature_support_cli` 特性开关控制（默认false） | CLI查询工具（ohos-usbManager） |
 
 ### 7. 配置声明格式
 
@@ -103,7 +103,7 @@ d.ts本体在跨仓 interface/sdk_c（@ohos.usb.d.ts、@ohos.usbManager.d.ts、@
 
 | API面 | 已知主要消费方 | 跨仓同步点（如有） |
 |---|---|---|
-| Inner API（usbsrv_client） | 本仓usbmanager/serial NAPI、CAPI（interfaces/kits/capi/BUILD.gn依赖usbsrv_client）、Taihe impl、CLI；跨仓系统消费者按bundle.json inner_kits声明引入（具体清单以各自仓依赖为准，本仓不可核实） | 头文件三件（usb_srv_client.h、usb_interface_type.h、iusb_srv.h）为bundle.json声明头；符号边界以 usbsrv_client.map 为准 |
+| Inner API（usbsrv_client） | 本仓NAPI三模块、CAPI（interfaces/kits/capi/BUILD.gn依赖usbsrv_client）、Taihe impl、CLI；跨仓系统消费者按bundle.json inner_kits声明引入（具体清单以各自仓依赖为准，本仓不可核实） | 头文件三件（usb_srv_client.h、usb_interface_type.h、iusb_srv.h）为bundle.json声明头；符号边界以 usbsrv_client.map 为准 |
 | SA IPC（IDL） | 同仓两端：usbsrv_client内嵌proxy（客户端）、usb_server_stub编入usbservice（服务端）；外部若直连SA 4201需自行处理线序 | IDL方法序即线序契约，两侧生成物必须同源重生成；SA ID 4201定义在samgr仓 system_ability_definition.h |
 | CAPI / NAPI / Taihe | 三方与系统应用 | d.ts在 interface/sdk_c 跨仓，API变更需SDK评审同步；CAPI头 @since 26.0.1 |
 | HDI消费面 | usb_service进程（HAL/直通两模式）与usbsrv_client（serial代理） | HDI IDL在 drivers/interface/usb 跨仓；sa_profile的 min_hdi_proxy_version 约束最低代理版本 |

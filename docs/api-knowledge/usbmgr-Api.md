@@ -134,7 +134,7 @@
 | 子维度 | 内容 |
 |---|---|
 | 上游依赖 | UsbSrvClient（全部转发）；HDI v1_0/v1_2类型 |
-| 下游影响 | NAPI USBDevicePipe JS对象、CAPI OH_UsbManager_UsbPipe 的C形态映射 |
+| 下游影响 | NAPI USBDevicePipe JS对象、CAPI `OH_UsbManager_UsbPipe` 的C形态映射 |
 | 平级关联 | UsbSubmitTransfer+TransferCallback（回调式异步，走ashmem）；UsbRequest（request式异步，走clientData/reqData双缓冲）——两种异步机制不互通 |
 
 ### 代码与符号
@@ -485,7 +485,7 @@
 |---|---|
 | 头文件与目标库 | `interfaces/kits/capi/include/ohusb_manager.h`（libohusb_manager.so，目标ohusb_manager，安装于Native Development Kit目录，`interfaces/kits/capi/BUILD.gn`）；应用侧include写法 <BasicServicesKit/ohusb_manager.h>，kit=BasicServicesKit，syscap=SystemCapability.USB.USBManager，@since 26.0.1 |
 | 关键方法 | 7个C函数：`OH_UsbManager_GetUsbDeviceList(devices, deviceCount)`（分配数组，须配Free）；`OH_UsbManager_FreeUsbDeviceList(devices, deviceCount)`（释放，null/0安全）；`OH_UsbManager_ConnectDevice(device, pipe)`（仅需busNum/devAddress字段）；`OH_UsbManager_HasPermission(deviceName, result)`；`OH_UsbManager_RequestPermission(deviceName, callback, userContext)`（**异步**，可能弹系统授权框）；`OH_UsbManager_GetFileDescriptor(pipe, fd)`（取fd做底层ioctl传输）；`OH_UsbManager_ClosePipe(pipe)` |
-| 数据类型 | C结构体：OH_UsbManager_UsbDevice/UsbConfig/UsbInterface/UsbEndpoint（自描述嵌套数组+count，字符串为const char*内部分配）；OH_UsbManager_UsbPipe（busNum+devAddress）；枚举 `OH_UsbManager_ErrorCode`（SUCCESS=0、PERMISSION_DENIED=14400001、SERVICE_EXCEPTION=14400004、NO_DEVICE=14400008、NO_MEMORY=14400009、IO_ERROR=14400012、INVALID_PARAMETER=14400014）与 `OH_UsbManager_RequestDirection`（TO_DEVICE=0/FROM_DEVICE=0x80）；回调类型 `OH_UsbManager_PermissionCallback(errorCode, result, userContext)` |
+| 数据类型 | C结构体：`OH_UsbManager_UsbDevice`/`UsbConfig`/`UsbInterface`/`UsbEndpoint`（自描述嵌套数组+count，字符串为const char*内部分配）；`OH_UsbManager_UsbPipe`（busNum+devAddress）；枚举 `OH_UsbManager_ErrorCode`（SUCCESS=0、PERMISSION_DENIED=14400001、SERVICE_EXCEPTION=14400004、NO_DEVICE=14400008、NO_MEMORY=14400009、IO_ERROR=14400012、INVALID_PARAMETER=14400014）与 `OH_UsbManager_RequestDirection`（TO_DEVICE=0/FROM_DEVICE=0x80）；回调类型 `OH_UsbManager_PermissionCallback(errorCode, result, userContext)` |
 | 获取方式 | 直接链接libohusb_manager.so调用（extern "C"）；实现层直接转 `UsbSrvClient`（ohusb_manager.cpp:245-410：GetDevices/OpenDeviceWithMonitor/HasRightEx/RequestRight/GetFileDescriptor/CloseEx） |
 
 ### 语义与场景
@@ -503,7 +503,7 @@
 | 子维度 | 内容 |
 |---|---|
 | 权限与授权 | 见上；错误码14400001与NAPI设备面同值段（对齐） |
-| 错误码 | OH_UsbManager_ErrorCode（头文件内全量注释：每个函数的返回分支与触发条件、建议动作）；0=成功 |
+| 错误码 | `OH_UsbManager_ErrorCode`（头文件内全量注释：每个函数的返回分支与触发条件、建议动作）；0=成功 |
 | 线程与并发 | CAPI实现持内部互斥（race测试佐证）；PermissionCallback回调线程为实现内部线程（非调用线程），回调内勿再调同步CAPI |
 | 容量与配额 | 设备数量无显式上限（受内存） |
 | 稳定性等级 | API评审冻结（@since 26.0.1，错误码值已发布不可改语义） |
@@ -531,8 +531,8 @@
 
 | 子维度 | 内容 |
 |---|---|
-| 头文件与目标库 | `interfaces/kits/js/napi/src/usbmanager_middle.cpp`（模块注册名"usbManager"）+ `interfaces/kits/js/napi/src/usb_info.cpp`（导出清单）+ `interfaces/kits/js/napi/src/serial_middle.cpp`（模块注册名"serial"）+ `interfaces/kits/js/napi/src/serial_info.cpp`；产物：libusbmanager.z.so（module目录，版本脚本 `interfaces/kits/js/napi/usbmanager.versionscript`）、libserial.z.so（module/usbmanager目录）；d.ts本体在跨仓 interface/sdk_c（@ohos.usbManager.d.ts、@ohos.usbManager.serial.d.ts） |
-| 关键方法 | usbManager模块48个函数（usb_info.cpp:3353-3403）：core面16（getDevices/connectDevice/hasRight/requestRight/usbFunctionsFromString/getFunctionsFromString/usbFunctionsToString/getStringFromFunctions/setCurrentFunctions/setDeviceFunctions/getCurrentFunctions/getDeviceFunctions/getPorts/getPortList/getVersion）；port面4（getSupportedModes/getPortSupportModes/setPortRoles/setPortRoleTypes）；pipe面15（claimInterface/claimInterfaceExclusive/releaseInterface/bulkTransfer/controlTransfer/usbControlTransfer/setInterface/setConfiguration/getRawDescriptor/getFileDescriptor/closePipe/resetUsbDevice/usbCancelTransfer/usbSubmitTransfer）；管控与配件面13（addDeviceAccessRight/removeRight/getAccessoryList/openAccessory/closeAccessory/addAccessoryRight/hasAccessoryRight/requestAccessoryRight/cancelAccessoryRight）；枚举10组（PowerRoleType/DataRoleType/PortModeType/USBRequestTargetType/USBControlRequestType/USBRequestDirection/FunctionType/UsbTransferFlags/UsbEndpointTransferType/UsbTransferStatus，DeclareEnum:3286-3343）。serial模块13个函数（serial_info.cpp:1015-1028）：getPortList/open/close/read/readSync/write/writeSync/getAttribute/setAttribute/hasSerialRight/requestSerialRight/addSerialRight/cancelSerialRight |
+| 头文件与目标库 | `interfaces/kits/js/napi/src/usbmanager_middle.cpp`（模块注册名 `usbManager`）+ `interfaces/kits/js/napi/src/usb_info.cpp`（导出清单）+ `interfaces/kits/js/napi/src/serial_middle.cpp`（模块注册名"serial"）+ `interfaces/kits/js/napi/src/serial_info.cpp`；产物：`libusbmanager.z.so`（module目录，版本脚本 `interfaces/kits/js/napi/usbmanager.versionscript`）、libserial.z.so（module/usbmanager目录）；d.ts本体在跨仓 interface/sdk_c（`@ohos.usbManager.d.ts`、`@ohos.usbManager.serial.d.ts`） |
+| 关键方法 | 主模块导出48个函数（usb_info.cpp:3353-3403）：core面16（getDevices/connectDevice/hasRight/requestRight/usbFunctionsFromString/getFunctionsFromString/usbFunctionsToString/getStringFromFunctions/setCurrentFunctions/setDeviceFunctions/getCurrentFunctions/getDeviceFunctions/getPorts/getPortList/getVersion）；port面4（getSupportedModes/getPortSupportModes/setPortRoles/setPortRoleTypes）；pipe面15（claimInterface/claimInterfaceExclusive/releaseInterface/bulkTransfer/controlTransfer/usbControlTransfer/setInterface/setConfiguration/getRawDescriptor/getFileDescriptor/closePipe/resetUsbDevice/usbCancelTransfer/usbSubmitTransfer）；管控与配件面13（addDeviceAccessRight/removeRight/getAccessoryList/openAccessory/closeAccessory/addAccessoryRight/hasAccessoryRight/requestAccessoryRight/cancelAccessoryRight）；枚举10组（PowerRoleType/DataRoleType/PortModeType/USBRequestTargetType/USBControlRequestType/USBRequestDirection/FunctionType/UsbTransferFlags/UsbEndpointTransferType/UsbTransferStatus，DeclareEnum:3286-3343）。serial模块13个函数（serial_info.cpp:1015-1028）：getPortList/open/close/read/readSync/write/writeSync/getAttribute/setAttribute/hasSerialRight/requestSerialRight/addSerialRight/cancelSerialRight |
 | 数据类型 | JS对象映射A1模型；异步方法Promise化（Promise/callback双形态）；枚举数值与 `interfaces/innerkits/native/include/usb_srv_support.h` 等C++常量同源 |
 | 获取方式 | `import usbManager from '@ohos.usbManager'`；serial为 `@ohos.usbManager.serial` |
 
@@ -540,9 +540,9 @@
 
 | 子维度 | 内容 |
 |---|---|
-| 接口语义 | 应用侧主入口：usbManager覆盖设备/gadget/端口/管控/配件全query与pipe传输；serial覆盖串口会话；同步与异步（Promise）方法并存——**RequestRight（Promise）resolve=true仅代表用户已授权**；管控类（setCurrentFunctions等）为系统API（NAPI侧按调用者身份抛201/202） |
+| 接口语义 | 应用侧主入口：主模块覆盖设备/gadget/端口/管控/配件全query与pipe传输；串口模块覆盖串口会话；同步与异步（Promise）方法并存——**RequestRight（Promise）resolve=true仅代表用户已授权**；管控类（setCurrentFunctions等）为系统API（NAPI侧按调用者身份抛201/202） |
 | 典型调用流程 | getDevices(Promise) → requestRight → connectDevice得pipe → claimInterface → bulkTransfer（Promise+timeout）→ closePipe；JS错误以BusinessError抛出（ThrowBusinessError） |
-| 前置条件 | usbmanager/serial模块按特性宏裁剪（BUILD.gn defines HOST/DEVICE/PORT）；serial模块依赖libserial_proxy_1.0直连seriald（与usbsrv_client并存） |
+| 前置条件 | 两个NAPI模块按特性宏裁剪（BUILD.gn defines HOST/DEVICE/PORT）；serial模块依赖libserial_proxy_1.0直连seriald（与usbsrv_client并存） |
 | 后置状态 | 与A1客户端一致（转发语义） |
 | 权限与授权 | 公共API无ohos.permission前置（right弹窗体系）；系统API面（管控/授权授予类）服务端校验，NAPI映射201/202 BusinessError |
 
@@ -562,7 +562,7 @@
 |---|---|
 | 上游依赖 | usbsrv_client、libserial_proxy_1.0、api_metrics（可选指标） |
 | 下游影响 | 应用生态主消费面；Taihe（ANI）是同d.ts面的并行实现（见下组） |
-| 平级关联 | 旧 @ohos.usb 模块（usb垫片，见下组）；CAPI最小面——三面能力集：usbManager ⊇ usb垫片转发的旧面 > CAPI |
+| 平级关联 | 旧 @ohos.usb 模块（usb垫片，见下组）；CAPI最小面——三面能力集：主模块 ⊇ usb垫片转发的旧面 > CAPI |
 
 ### 代码与符号
 
@@ -580,7 +580,7 @@
 | 子维度 | 内容 |
 |---|---|
 | 头文件与目标库 | `interfaces/kits/js/napi/src/usb_middle.cpp`（产物libusb.z.so，module目录，`interfaces/kits/js/napi/BUILD.gn` 目标usb——无usbsrv_client依赖） |
-| 关键方法 | 无自有导出：构造函数 `RegisterModule`（usb_middle.cpp:39）dlopen libusbmanager.z.so → dlsym `UsbInit` → 挂为自身注册函数；析构 `ReleaseModule` dlclose |
+| 关键方法 | 无自有导出：构造函数 `RegisterModule`（usb_middle.cpp:39）dlopen `libusbmanager.z.so` → dlsym `UsbInit` → 挂为自身注册函数；析构 `ReleaseModule` dlclose |
 | 数据类型 | 无 |
 | 获取方式 | `import usb from '@ohos.usb'`（旧命名空间） |
 
@@ -588,17 +588,17 @@
 
 | 子维度 | 内容 |
 |---|---|
-| 接口语义 | 旧 @ohos.usb 命名空间的兼容转发层：**运行时把注册函数替换为新usbManager模块的UsbInit**，旧import看到的函数集=usbManager导出集（getDevices/hasRight等，见usb_info.cpp导出）；加载失败（libusbmanager.z.so缺失或无UsbInit符号）则模块空注册并记USB_HILOGE |
-| 典型调用流程 | JS import '@ohos.usb' → 加载libusb.z.so → constructor自动dlopen转发 → 调用直达usbmanager实现 |
-| 前置条件 | libusbmanager.z.so同装（module目录） |
+| 接口语义 | 旧 @ohos.usb 命名空间的兼容转发层：**运行时把注册函数替换为新NAPI主模块的UsbInit**，旧import看到的函数集=主模块导出集（getDevices/hasRight等，见usb_info.cpp导出）；加载失败（`libusbmanager.z.so`缺失或无UsbInit符号）则模块空注册并记USB_HILOGE |
+| 典型调用流程 | JS import '@ohos.usb' → 加载libusb.z.so → constructor自动dlopen转发 → 调用直达主模块实现 |
+| 前置条件 | `libusbmanager.z.so`同装（module目录） |
 | 后置状态 | 无额外状态 |
-| 权限与授权 | 与usbManager面一致 |
+| 权限与授权 | 与主模块面一致 |
 
 ### 规格与约束
 
 | 子维度 | 内容 |
 |---|---|
-| 权限与授权 | 同usbManager |
+| 权限与授权 | 同主模块 |
 | 错误码 | 转发语义；加载失败无JS错误（模块函数缺失） |
 | 线程与并发 | 注册于模块加载时（JS线程）一次性完成 |
 | 容量与配额 | 无 |
@@ -608,9 +608,9 @@
 
 | 子维度 | 内容 |
 |---|---|
-| 上游依赖 | libusbmanager.z.so（运行时符号UsbInit） |
-| 下游影响 | 旧应用兼容；新应用应直接用 '@ohos.usbManager' |
-| 平级关联 | usbManager本体模块（上一组） |
+| 上游依赖 | `libusbmanager.z.so`（运行时符号UsbInit） |
+| 下游影响 | 旧应用兼容；新应用应直接用 `@ohos.usbManager` |
+| 平级关联 | 主模块（上一组） |
 
 ### 代码与符号
 
@@ -630,14 +630,14 @@
 | 头文件与目标库 | IDL：`frameworks/ets/taihe/usb_manager/idl/ohos.usbManager.taihe`、`frameworks/ets/taihe/usb_manager/idl/ohos.usbManager.serial.taihe`；目标：usb_manager_taihe_native（taihe_shared_library，shlib_type ani，产物usb_manager_taihe_native.z）+ abc产物（/system/framework/usb_manager_abc.abc、usbmanager_serial_abc.abc）；构建定义 `frameworks/ets/taihe/usb_manager/BUILD.gn` |
 | 关键方法 | taihe IDL声明的函数面与d.ts对齐（getDevices/connectDevice/hasRight/requestRightSync(@gen_promise requestRight)/removeRight/addDeviceAccessRight/getFunctionsFromString/getStringFromFunctions/setDeviceFunctionsSync/getDeviceFunctions/getPortList/getPortSupportModes/setPortRoleTypes等，ohos.usbManager.taihe:24起）；serial面另有ohos.usbManager.serial.taihe |
 | 数据类型 | taihe IDL类型（i32/String/bool/Array/自定义struct）；`@!namespace("@ohos.usbManager", "usbManager")` 声明命名空间；`@gen_promise` 注解生成Promise形态 |
-| 获取方式 | ArkTS侧import '@ohos.usbManager'（运行时static块 loadLibraryWithPermissionCheck 加载usb_manager_taihe_native.z，ohos.usbManager.taihe:20-22） |
+| 获取方式 | ArkTS侧import `@ohos.usbManager`（运行时static块 loadLibraryWithPermissionCheck 加载usb_manager_taihe_native.z，ohos.usbManager.taihe:20-22） |
 
 ### 语义与场景
 
 | 子维度 | 内容 |
 |---|---|
-| 接口语义 | @ohos.usbManager 的ArkTS原生（ANI）实现通道：与NAPI模块**同一d.ts面**的并行实现（abc预编译+native ani库），语义与NAPI版对齐；impl层复用 `UsbSrvClient`（BUILD.gn deps:usbsrv_client） |
-| 典型调用流程 | ArkTS import → taihe生成胶水（.ani.cpp/.abi.c）→ impl.cpp（ohos.usbManager.impl.cpp）→ UsbSrvClient → SA 4201 |
+| 接口语义 | `@ohos.usbManager` 的ArkTS原生（ANI）实现通道：与NAPI模块**同一d.ts面**的并行实现（abc预编译+native ani库），语义与NAPI版对齐；impl层复用 `UsbSrvClient`（BUILD.gn deps:usbsrv_client） |
+| 典型调用流程 | ArkTS import → taihe生成胶水（.ani.cpp/.abi.c）→ impl.cpp（`ohos.usbManager.impl.cpp`）→ UsbSrvClient → SA 4201 |
 | 前置条件 | 特性宏HOST/DEVICE/PORT与NAPI面同步裁剪（BUILD.gn defines:66-75） |
 | 后置状态 | 与NAPI面同（转发语义） |
 | 权限与授权 | 与NAPI面同（d.ts层面的权限语义） |
@@ -646,8 +646,8 @@
 
 | 子维度 | 内容 |
 |---|---|
-| 权限与授权 | 同usbManager NAPI面 |
-| 错误码 | 同usbManager JS错误码体系（BusinessError） |
+| 权限与授权 | 同NAPI主模块面 |
+| 错误码 | 同NAPI主模块JS错误码体系（BusinessError） |
 | 线程与并发 | 异步经eventhandler（external_deps eventhandler:libeventhandler）；回调桥接由taihe胶水生成 |
 | 容量与配额 | 与A1客户端同 |
 | 稳定性等级 | API评审冻结（d.ts同源）；taihe IDL文件是本仓内该面的**声明真源**（d.ts在跨仓，两侧须同步） |
@@ -658,7 +658,7 @@
 |---|---|
 | 上游依赖 | taihe工具链（ets_frontend）、usbsrv_client、eventhandler |
 | 下游影响 | ArkTS运行时直接消费（abc预编译减少运行时解析） |
-| 平级关联 | NAPI usbmanager模块——**同一API面的两种运行时实现**；修改函数签名需两侧同步（taihe IDL + NAPI导出 + 跨仓d.ts） |
+| 平级关联 | NAPI主模块——**同一API面的两种运行时实现**；修改函数签名需两侧同步（taihe IDL + NAPI导出 + 跨仓d.ts） |
 
 ### 代码与符号
 
@@ -675,10 +675,10 @@
 
 | 子维度 | 内容 |
 |---|---|
-| 头文件与目标库 | `tools/ohos-usbManager/src/usb_cli.cpp`（目标usb_cli，`tools/ohos-usbManager/BUILD.gn`；安装 /system/bin/cli_tool/executable，`tools/ohos-usbManager/README.md`）；工具名ohos-usbManager、版本1.0.0（TOOL_VERSION，usb_cli.cpp:31） |
+| 头文件与目标库 | `tools/ohos-usbManager/src/usb_cli.cpp`（目标usb_cli，`tools/ohos-usbManager/BUILD.gn`；安装 /system/bin/cli_tool/executable，`tools/ohos-usbManager/README.md`）；工具名`ohos-usbManager`、版本1.0.0（TOOL_VERSION，usb_cli.cpp:31） |
 | 关键方法 | 3个子命令：`get-device-list`（列已接入USB外设）、`get-accessory-list`（列配件）、`get-serial-list`（列串口）；全局参数 --help/--version |
 | 数据类型 | JSON输出（`tools/ohos-usbManager/src/usb_cli_serialization.cpp` 序列化） |
-| 获取方式 | `usb_manager_feature_support_cli = true` 后构建（`tools/ohos-usbManager/BUILD.gn`），设备shell执行 ohos-usbManager `<子命令>` |
+| 获取方式 | `usb_manager_feature_support_cli = true` 后构建（`tools/ohos-usbManager/BUILD.gn`），设备shell执行 `ohos-usbManager` `<子命令>` |
 
 ### 语义与场景
 
