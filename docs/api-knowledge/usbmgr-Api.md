@@ -14,14 +14,14 @@
 | 头文件与目标库 | `interfaces/innerkits/native/include/usb_srv_client.h`（libusbsrv_client.z.so，目标usbsrv_client） |
 | 关键方法 | 约80个公开方法（usb_srv_client.h:53-144）。设备面：`OpenDevice`/`OpenDeviceWithMonitor`/`Close`/`CloseEx`/`ResetDevice`/`GetDevices`/`GetAllDevices`/`GetRawDescriptors`/`GetFileDescriptor`/`GetDeviceSpeed`；接口面：`ClaimInterface`/`ClaimInterfaceExclusive`/`ReleaseInterface`/`SetInterface`/`SetConfiguration`/`UsbAttachKernelDriver`/`UsbDetachKernelDriver`/`ClearHalt`/`GetInterfaceActiveStatus`；传输面：`BulkTransfer`/`ControlTransfer`/`UsbControlTransfer`/`RequestInitialize`/`RequestQueue`/`PipeRequestWait`/`RequestAbort`/`RequestFree`/`UsbSubmitTransfer`/`UsbCancelTransfer`/`RegBulkCallback`/`BulkRead`/`BulkWrite`/`BulkCancel`；权限面：`HasRight`/`HasRightEx`/`RequestRight`/`RemoveRight`/`AddAccessRight`/`UsbDeviceAuthorize`/`UsbInterfaceAuthorize`/`RegDeviceControlCallback`/`UnRegDeviceControlCallback`；管控面：`ManageGlobalInterface`/`ManageDevice`/`ManageDevicePolicy`/`ManageInterfaceType`/`ManageUsbType`；gadget面：`GetCurrentFunctions`/`SetCurrentFunctions`/`UsbFunctionsFromString`/`UsbFunctionsToString`；端口面：`GetPorts`/`GetSupportedModes`/`SetPortRole`；监听面：`RegisterConnectionListener`/`UnRegisterConnectionListener`；配件面：`GetAccessoryList`/`OpenAccessory`/`CloseAccessory`/`AddAccessoryRight`/`HasAccessoryRight`/`RequestAccessoryRight`/`CancelAccessoryRight`；串口面：`SerialGetPortList`/`SerialOpen`/`SerialClose`/`SerialRead`/`SerialWrite`/`SerialGetAttribute`/`SerialSetAttribute`/`HasSerialRight`/`RequestSerialRight`/`AddSerialRight`/`CancelSerialRight`；另有内联 `GetVersion`（返回SEVVERSION="001.001.025"） |
 | 数据类型 | 入出参为 `UsbDevice`/`USBDevicePipe`/`UsbInterface`/`USBEndpoint`/`USBConfig`/`UsbPort`/`USBAccessory`/`UsbSerialPort`/`UsbSerialAttr` 等模型对象；传输控制块用HDI类型 `UsbCtrlTransfer`（v1_0）与 `UsbCtrlTransferParams`（v1_2）；`TransferCallbackInfo`（status/actualLength）与 `TransferCallback` 回调类型定义于 `interfaces/innerkits/native/include/iusb_srv.h` |
-| 获取方式 | 单例：`UsbSrvClient::GetInstance()`；内部首次调用时 `Connect()` 按需 `LoadSystemAbility`（usb_srv_client.cpp:84，SA 4201），并注册死亡通知自动重连（ResetProxy） |
+| 获取方式 | 单例：`UsbSrvClient::GetInstance()`；内部第一次调用时 `Connect()` 按需 `LoadSystemAbility`（usb_srv_client.cpp:84，SA 4201），并注册死亡通知自动重连（ResetProxy） |
 
 ### 语义与场景
 
 | 子维度 | 内容 |
 |---|---|
 | 接口语义 | 系统内部消费者访问USB服务的唯一C++门面：所有方法先 Connect 取proxy再转发IPC；**返回值是同步执行结果**（非受理码），但 `RequestRight` 返回仅代表授权流程结束（弹窗被拒时返回错误码，权限是否落库以 `HasRight` 复查为准）；`OpenDevice` 只做打开，不含权限申请（权限校验在服务端，见 [../knowledge/usbmgr-Technology.md](../knowledge/usbmgr-Technology.md) 权限弹窗节） |
-| 典型调用流程 | GetInstance → Connect（隐式，首次自动加载SA）→ shared_lock读proxy_ → 转发IPC → 同步返回；服务端死亡时 UsbSrvDeathRecipient 置空proxy，下次调用自动重连 |
+| 典型调用流程 | GetInstance → Connect（隐式，第一次调用自动加载SA）→ shared_lock读proxy_ → 转发IPC → 同步返回；服务端死亡时 UsbSrvDeathRecipient 置空proxy，下次调用自动重连 |
 | 前置条件 | 宏条件：设备/传输/权限/管控/监听方法需编译期 USB_MANAGER_FEATURE_HOST；gadget面需 USB_MANAGER_FEATURE_DEVICE；端口面需 USB_MANAGER_FEATURE_PORT（`interfaces/innerkits/BUILD.gn` defines）；串口面无条件编译（始终编入） |
 | 后置状态 | `RequestRight` 成功即权限记录入库（临时或永久，见 [../knowledge/usbmgr-Entity.md](../knowledge/usbmgr-Entity.md) 权限记录节）；`OpenDevice` 成功在服务端建立deviceConnectionMap_连接关系（death monitor绑定）；`ClaimInterface` 成功占用服务端claim状态表 |
 
@@ -349,7 +349,7 @@
 
 | 子维度 | 内容 |
 |---|---|
-| 接口语义 | 客户端侧"被服务端反向调用"的三个通道：bulk异步完成通知（BulkRead/BulkWrite）、transfer（等时/中断）完成通知（UsbSubmitTransfer）、claim冲突通知（ClaimInterfaceExclusive被他人抢占时onConflict）；death monitor三件（Device/Serial/AccessoryDeathMonitor）是OpenDeviceWithMonitor/SerialOpen/OpenAccessory注入给服务端的客户端死亡哨兵，客户端进程死亡时服务端自动清会话 |
+| 接口语义 | 客户端侧"被服务端反向调用"的三个通道：bulk异步完成通知（BulkRead/BulkWrite）、transfer（等时/中断）完成通知（UsbSubmitTransfer）、claim冲突通知（ClaimInterfaceExclusive被另一客户端抢占时onConflict）；death monitor三件（Device/Serial/AccessoryDeathMonitor）是OpenDeviceWithMonitor/SerialOpen/OpenAccessory注入给服务端的客户端死亡哨兵，客户端进程死亡时服务端自动清会话 |
 | 典型调用流程 | 派生回调类 → sptr包装 → RegBulkCallback(pipe, endpoint, cb) / UsbSubmitTransfer(pipe, info, cb, ashmem) → 服务端完成时OnRemoteRequest分发到虚函数（**回调在IPC线程执行**）→ ReleaseUnRegBulkCallback注销 |
 | 前置条件 | UsbdBulkCallBack/UsbdStubCallBack仅USB_MANAGER_FEATURE_HOST编译（BUILD.gn:70-74）；回调对象生命周期由消费方持有（sptr传递给服务端后服务端持有引用） |
 | 后置状态 | 注销（UnRegBulkCallback/UsbCancelTransfer）后不再回调；未注销而客户端析构=服务端持有悬垂风险（death monitor兜底） |
@@ -398,7 +398,7 @@
 |---|---|
 | 接口语义 | SA 4201全部能力的线序契约：**方法声明顺序即生成接口码顺序**（idl工具生成，构建期落产物）；[macrodef]宏决定方法是否编入当前构建；`UsbInterfaceInfo`/`UsbDeviceInfo` 带FROZEN LAYOUT注释——EDM客户端按打包块直读parcel，字段序冻结；返回值语义：多数同步方法返回int执行结果（错误码体系同A1），`RequestRight` 等权限方法返回时弹窗流程已结束 |
 | 典型调用流程 | 客户端proxy封包 → IPC（接口码=生成序号）→ 服务端UsbServerStub::OnRemoteRequest分发 → UsbService实现（manager分层）→ reply返回/回调反向IPC |
-| 前置条件 | 服务端部署依赖 sa_profile min_hdi_proxy_version（libusb_proxy_2.0.z.so、libserial_proxy_1.0.z.so）；按需加载（run-on-create false），首次IPC触发拉起 |
+| 前置条件 | 服务端部署依赖 sa_profile min_hdi_proxy_version（libusb_proxy_2.0.z.so、libserial_proxy_1.0.z.so）；按需加载（run-on-create false），第一次IPC触发拉起 |
 | 后置状态 | 方法副作用见A1组各面；新增/删除/移动IDL方法=改线序（老客户端对新服务端错码分发） |
 | 权限与授权 | Stub入口统一做token校验（系统API方法校验调用者身份；权限细节见 [../knowledge/usbmgr-Technology.md](../knowledge/usbmgr-Technology.md) SA与IPC节） |
 
@@ -492,7 +492,7 @@
 
 | 子维度 | 内容 |
 |---|---|
-| 接口语义 | NDK应用的设备枚举+连接+权限+fd最小闭环：**不含claim/bulk/控制传输**（传输由应用持fd自行ioctl，头文件注释明示low-level ioctl-based USB transfers）；GetUsbDeviceList返回的是**调用方须整体释放**的深分配结构（禁止逐字段free）；RequestPermission返回成功仅代表**请求受理**，授权结果经回调异步送达（受理≠授权） |
+| 接口语义 | NDK（Native Development Kit）应用的设备枚举+连接+权限+fd最小闭环：**不含claim/bulk/控制传输**（传输由应用持fd自行ioctl，头文件注释明示low-level ioctl-based USB transfers）；GetUsbDeviceList返回的是**调用方须整体释放**的深分配结构（禁止逐字段free）；RequestPermission返回成功仅代表**请求受理**，授权结果经回调异步送达（受理≠授权） |
 | 典型调用流程 | GetUsbDeviceList → HasPermission(设备名"bus-dev") → 无权限则RequestPermission（异步回调）→ ConnectDevice → GetFileDescriptor → （应用自行ioctl传输）→ ClosePipe → FreeUsbDeviceList |
 | 前置条件 | USB服务在运行（否则SERVICE_EXCEPTION）；deviceName格式 `<busNum>-<devAddr>` |
 | 后置状态 | ClosePipe后pipe失效；泄漏未Free=内存泄漏（文档明示） |
@@ -551,7 +551,7 @@
 | 子维度 | 内容 |
 |---|---|
 | 权限与授权 | 见上 |
-| 错误码 | JS BusinessError：公共段201（权限）/202（系统API被普通应用调）/401（参数）/801（能力不支持）；USB段14400001-14400014（usb_napi_errors.h:31-51全表：无权限/HDC禁用/端口切换不支持/服务异常/权限DB/功能不支持/资源占用/无设备/无内存/其他/传输未找到/IO/pipe校验/接口忙）；串口段31400001-31400007（serial_napi_errors.h:34-42）；配件段14401001-14401003 |
+| 错误码 | JS BusinessError：公共段201（权限）/202（系统API被普通应用调）/401（参数）/801（能力不支持）；USB段14400001-14400014（usb_napi_errors.h:31-51全表：无权限/HDC禁用/端口切换不支持/服务异常/权限DB/功能不支持/资源占用/无设备/无内存/未分类错误/传输未找到/IO/pipe校验/接口忙）；串口段31400001-31400007（serial_napi_errors.h:34-42）；配件段14401001-14401003 |
 | 线程与并发 | 异步方法走napi async_work（worker线程执行C++调用，JS线程resolve）；回调式usbSubmitTransfer在IPC线程触发后桥接JS |
 | 容量与配额 | 与A1客户端同（512MB/64KB/200KB） |
 | 稳定性等级 | API评审冻结（d.ts在 interface/sdk_c 跨仓，函数名/枚举值/错误码语义不可改；新API走SDK评审流程） |

@@ -5,7 +5,7 @@
 > 源码基线：`9027258f9214437b8216613106c9030264957609`。
 > 单API契约见 [API实体知识](usbmgr-Api.md)；新增API规范见 [api-conventions.md](api-conventions.md)。
 
-## 场景：NDK应用枚举并连接USB设备
+## 场景：NDK（Native Development Kit）应用枚举并连接USB设备
 
 | 子维度 | 内容 |
 |---|---|
@@ -51,7 +51,7 @@ OH_UsbManager_FreeUsbDeviceList(devices, count); // null/0 安全
 | 涉及API | USB服务客户端组：`GetDevices`/`HasRightEx`/`RequestRight`/`OpenDevice`/`ClaimInterface`/`BulkTransfer`/`ReleaseInterface`/`Close`；模型组：UsbDevice/USBConfig/UsbInterface/USBEndpoint（见 [usbmgr-Api.md](usbmgr-Api.md) USB服务客户端节与设备模型节） |
 | 用法骨架 | 见下方代码（对照 `test/native/service_unittest/src/usb_core_test.cpp`、`test/native/service_unittest/src/usb_device_transfer_test.cpp`） |
 | 约束检查点 | ①编译期须USB_MANAGER_FEATURE_HOST开启；②OpenDevice不做权限申请——无权限时服务端返回错误，须先HasRightEx/RequestRight；③claim的interface须来自该设备configs遍历（端点方向IN/OUT由address位0x80区分）；④timeout=0为无限等待，生产禁用；⑤USBDevicePipe非线程安全，单pipe串行调用；⑥Close后重开须重新claim |
-| 常见错误 | 表现：UEC_INTERFACE_NO_INIT → 根因：SA 4201未起或IPC断连（death recipient触发ResetProxy）→ 正确做法：重试（下次调用自动重连）；表现：claim失败/UEC_INTERFACE_BUSY（JS面14400014）→ 根因：接口被内核驱动或其他程序占用 → 正确做法：UsbDetachKernelDriver或改claimInterfaceExclusive并处理onConflict；表现：bulk读零长 → 根因：端点方向弄反 → 正确做法：用USBEndpoint.GetDirection核对（usb_common.h DIR_MASK） |
+| 常见错误 | 表现：UEC_INTERFACE_NO_INIT → 根因：SA 4201未起或IPC断连（death recipient触发ResetProxy）→ 正确做法：重试（下次调用自动重连）；表现：claim失败/UEC_INTERFACE_BUSY（JS面14400014）→ 根因：接口被内核驱动或另一进程占用 → 正确做法：UsbDetachKernelDriver或改claimInterfaceExclusive并处理onConflict；表现：bulk读零长 → 根因：端点方向弄反 → 正确做法：用USBEndpoint.GetDirection核对（usb_common.h DIR_MASK） |
 
 ```cpp
 using namespace OHOS::USB;
@@ -87,8 +87,8 @@ client.Close(pipe);
 | 需求描述 | 高吞吐或实时性需求（音频/视频类等时端点、HID类中断端点）不能走同步BulkTransfer，需要提交异步传输并在完成时回调。SDD先定：传输形态（UsbSubmitTransfer回调式 vs UsbRequest队列式——两者不互通）、缓冲策略（ashmem共享内存）、回调线程纪律 |
 | 涉及API | USB服务客户端组：`UsbSubmitTransfer`（入参USBTransferInfo含endpoint/flags/type/timeOut/length/numIsoPackets）/`UsbCancelTransfer`；客户端IPC回调基类组：UsbdStubCallBack（OnTransferRead/WriteCallback带UsbIsoPacketDescriptor向量与userData）；等时/中断type值见usb_service.cpp的ISO/INTP type常量（见 [usbmgr-Api.md](usbmgr-Api.md) 客户端IPC回调基类节） |
 | 用法骨架 | 见下方代码（对照 `test/native/service_unittest/src/usb_submit_transfer_isochronous_test.cpp`、`test/native/service_unittest/src/usb_submit_transfer_interrupt_test.cpp`、`test/native/service_unittest/src/usb_submit_transfer_bulk_test.cpp`） |
-| 约束检查点 | ①回调在服务端IPC线程执行——禁止回调内重入USB API或阻塞；②memSize须>0且<512MB（usb_service.cpp:2243前置校验，越界返回UEC_SERVICE_INVALID_VALUE）；③取消不存在的传输返回14400011（JS面）；④JS侧对应usbSubmitTransfer/usbCancelTransfer，错误码14400007-14400012段（usb_napi_errors.h:44-49）；⑤资源占用（接口被他人claim）返回14400007 |
-| 常见错误 | 表现：提交即14400007 → 根因：同一endpoint已有在途传输，或接口未claim/被他人占用 → 正确做法：先UsbCancelTransfer再重提；确保claim；表现：回调status非0 → 根因：HDI/内核错误透传（设备拔出、总线错误）→ 正确做法：按status分支处理并释放本次载荷 |
+| 约束检查点 | ①回调在服务端IPC线程执行——禁止回调内重入USB API或阻塞；②memSize须>0且<512MB（usb_service.cpp:2243前置校验，越界返回UEC_SERVICE_INVALID_VALUE）；③取消不存在的传输返回14400011（JS面）；④JS侧对应usbSubmitTransfer/usbCancelTransfer，错误码14400007-14400012段（usb_napi_errors.h:44-49）；⑤资源占用（接口被另一客户端claim）返回14400007 |
+| 常见错误 | 表现：提交即14400007 → 根因：同一endpoint已有在途传输，或接口未claim/被另一客户端占用 → 正确做法：先UsbCancelTransfer再重提；确保claim；表现：回调status非0 → 根因：HDI/内核错误透传（设备拔出、总线错误）→ 正确做法：按status分支处理并释放本次载荷 |
 
 ```cpp
 class MyTransferCb : public OHOS::USB::UsbdStubCallBack {
