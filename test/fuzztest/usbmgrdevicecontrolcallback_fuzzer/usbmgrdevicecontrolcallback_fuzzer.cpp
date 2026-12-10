@@ -23,7 +23,11 @@
 namespace OHOS {
 constexpr size_t THRESHOLD = 4;
 constexpr uint32_t OFFSET = 4;
-constexpr int32_t BITS_PER_BYTE = 8;
+constexpr uint32_t BITS_PER_BYTE = 8;
+constexpr size_t PRODUCT_ID_HIGH_OFFSET = 0;
+constexpr size_t PRODUCT_ID_LOW_OFFSET = 1;
+constexpr size_t VENDOR_ID_HIGH_OFFSET = 2;
+constexpr size_t VENDOR_ID_LOW_OFFSET = 3;
 
 namespace USB {
 class MockDeviceControlRemote : public IPCObjectStub {
@@ -58,8 +62,10 @@ UsbDevice CreateFuzzDevice(const uint8_t *rawData, size_t size)
     }
     device.SetBusNum(rawData[0]);
     device.SetDevAddr(rawData[1]);
-    device.SetVendorId(static_cast<int32_t>(rawData[2]) << BITS_PER_BYTE | rawData[3]);
-    device.SetProductId(static_cast<int32_t>(rawData[0]) << BITS_PER_BYTE | rawData[1]);
+    device.SetVendorId(static_cast<int32_t>(rawData[VENDOR_ID_HIGH_OFFSET]) << BITS_PER_BYTE |
+        rawData[VENDOR_ID_LOW_OFFSET]);
+    device.SetProductId(static_cast<int32_t>(rawData[PRODUCT_ID_HIGH_OFFSET]) << BITS_PER_BYTE |
+        rawData[PRODUCT_ID_LOW_OFFSET]);
     device.SetProductName("FuzzDevice");
     device.SetManufacturerName("FuzzManufacturer");
     device.SetmSerial("FUZZ-SN");
