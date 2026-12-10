@@ -82,7 +82,7 @@ typedef std::map<std::string, UsbDevice *> MAP_STR_DEVICE;
 class UsbHostManager {
 public:
     explicit UsbHostManager(SystemAbility *systemAbility);
-    ~UsbHostManager();
+    virtual ~UsbHostManager();
 #ifdef USB_MANAGER_PASS_THROUGH
     bool InitUsbHostInterface();
     void Stop();
@@ -169,7 +169,7 @@ public:
         const HDI::Usb::V1_0::UsbDev &devInfo, const HDI::Usb::V1_0::UsbPipe &pipe, sptr<Ashmem> &ashmem);
     int32_t BulkCancel(const HDI::Usb::V1_0::UsbDev &devInfo, const HDI::Usb::V1_0::UsbPipe &pipe);
     bool hasActiveDevice();
-    bool IsEdmEnabled();
+    virtual bool IsEdmEnabled();
     void ExecuteEdmStoragePolicy(uint8_t busNum, uint8_t devAddr, const std::string &clientName);
 
 private:

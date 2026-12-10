@@ -327,7 +327,7 @@ private:
     int32_t PreCallFunction();
     int32_t InitUsbRight();
     // Native-only check (root/EDM SA). HAP callers are not accepted.
-    bool IsCallerValid();
+    virtual bool IsCallerValid();
     void DumpHelp(int32_t fd);
     void OnAddSystemAbility(int32_t systemAbilityId, const std::string &deviceId) override;
     bool InitSerial();
