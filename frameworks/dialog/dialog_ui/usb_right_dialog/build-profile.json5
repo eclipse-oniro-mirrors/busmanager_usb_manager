@@ -12,17 +12,54 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
- 
+
 {
-  "apiType": 'stageMode',
-  "buildOption": {
+  "app": {
+    "signingConfigs": [],
+    "products": [
+      {
+        "name": "default",
+        "signingConfig": "default",
+        "compileSdkVersion": "26.1.0",
+        "compatibleSdkVersion": 13,
+        "runtimeOS": "OpenHarmony",
+        "buildOption": {
+          "strictMode": {
+            "caseSensitiveCheck": true,
+            "useNormalizedOHMUrl": true
+          }
+        }
+      }
+    ]
   },
+  "modules": [
+    {
+      "name": "usb_right_dialog",
+      "srcPath": "./",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": [
+            "default"
+          ]
+        },
+        {
+          "name": "ohosTest",
+          "applyToProducts": [
+            "default"
+          ]
+        }
+      ]
+    }
+  ],
+  "apiType": 'stageMode',
+  "buildOption": {},
   "targets": [
     {
       "name": "default"
     },
     {
-      "name": "ohosTest",
+      "name": "ohosTest"
     }
   ]
 }
