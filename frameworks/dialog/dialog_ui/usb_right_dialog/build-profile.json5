@@ -35,7 +35,7 @@
   "modules": [
     {
       "name": "usb_right_dialog",
-      "srcPath": "./",
+      "srcPath": "./entry",
       "targets": [
         {
           "name": "default",

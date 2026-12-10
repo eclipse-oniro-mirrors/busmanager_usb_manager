@@ -24,7 +24,7 @@ USB 管理器（USB Manager），面向"系统统一管理与安全管控 USB"�
 
 - **USB 总线驱动与设备访问执行**：由 HDI 侧 usbd（drivers_interface_usb 的 `IUsbHostInterface`/`IUsbDeviceInterface`/`IUsbPortInterface`/V1_2 `IUsbInterface`）与 seriald（`serial_interface_service`）承担，本组件只做策略、权限与转发。
 - **DDK 厂商驱动接入**：由 external_device_manager 组件承担（本仓 bundle.json deps 列出该依赖，用于 peripheral_fault_notifier 等），厂商应用直连 DDK C API 不经过 SA 4201。
-- **弹窗 UI 本体**：授权弹窗与功能选择弹窗由系统弹窗能力（sceneboard `com.ohos.sceneboard.systemdialog`，usb_right_manager.cpp:207）与 dialog_hap（frameworks/dialog/dialog_ui/usb_right_dialog）承载，本组件只负责拉起、参数传递与结果落库。
+- **弹窗 UI 本体**：授权弹窗与功能选择弹窗由系统弹窗能力（sceneboard `com.ohos.sceneboard.systemdialog`，usb_right_manager.cpp:207）与 dialog_hap（frameworks/dialog/dialog_ui/usb_right_dialog，hvigor 工程根，模块源码位于 entry/）承载，本组件只负责拉起、参数传递与结果落库。
 - **企业策略的制定与存储**：由 EDM（SA 1601，`ohos.edm.IEnterpriseDeviceMgr`）承担，本组件只读取并执行（usb_host_manager.cpp:102-103）。
 - **内核驱动、充电协议栈**：不涉及；反向充电状态仅向 battery_manager 查询（usb_host_manager.cpp:1552）。
 

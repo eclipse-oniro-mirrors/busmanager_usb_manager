@@ -68,7 +68,7 @@ usb_manager/
 
 **Frequently modified paths (by commit history):**
 - `services/native/src/usb_right_manager.cpp`, `usb_device_manager.cpp`, `usb_host_manager.cpp` — Active service logic
-- `frameworks/dialog/dialog_ui/usb_right_dialog/src/main/ets/pages/` — Dialog UI iteration
+- `frameworks/dialog/dialog_ui/usb_right_dialog/entry/src/main/ets/pages/` — Dialog UI iteration
 - `services/native/src/usb_service.cpp`, `serial_manager.cpp` — Service entry and serial handling
 
 ## Where to look for common tasks
@@ -79,7 +79,7 @@ usb_manager/
 | Fix permission flow | `services/native/src/usb_right_manager.cpp`, `services/native/src/usb_right_db_helper.cpp` | `frameworks/dialog/dialog_ui/` |
 | Update NAPI bindings | `interfaces/kits/js/napi/src/`, `interfaces/kits/js/napi/BUILD.gn` | `interfaces/innerkits/native/include/` |
 | Modify System Ability | `services/native/src/usb_service.cpp`, `sa_profile/4201.json` | `services/usb_service.cfg` |
-| Change dialog UI | `frameworks/dialog/dialog_ui/usb_right_dialog/src/main/ets/` | `interfaces/kits/js/napi/src/` |
+| Change dialog UI | `frameworks/dialog/dialog_ui/usb_right_dialog/entry/src/main/ets/` | `interfaces/kits/js/napi/src/` |
 | Add feature flag | `usbmgr.gni`, `services/BUILD.gn`, `interfaces/innerkits/BUILD.gn` | `interfaces/kits/js/napi/BUILD.gn` |
 
 ## When to read deeper documentation
@@ -236,8 +236,8 @@ Task is done when ALL of the following are true:
 **Key Files:**
 - `services/native/src/usb_right_manager.cpp` - Permission management
 - `services/native/src/usb_right_db_helper.cpp` - Database operations
-- `frameworks/dialog/dialog_ui/usb_right_dialog/src/main/ets/ServiceExtAbility/UsbDialogAbility.ts` - Dialog lifecycle
-- `frameworks/dialog/dialog_ui/usb_right_dialog/src/main/ets/pages/UsbDialog.ets` - Permission UI
+- `frameworks/dialog/dialog_ui/usb_right_dialog/entry/src/main/ets/ServiceExtAbility/UsbDialogAbility.ts` - Dialog lifecycle
+- `frameworks/dialog/dialog_ui/usb_right_dialog/entry/src/main/ets/pages/UsbDialog.ets` - Permission UI
 
 **Dialog Components:**
 - **UsbDialogAbility**: Extends `UIExtensionAbility`, `onSessionCreate()` stores want params in `globalThis.want`

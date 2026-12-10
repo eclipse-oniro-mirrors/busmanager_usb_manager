@@ -1,0 +1,11 @@
+{
+  "license": "ISC",
+  "devDependencies": {},
+  "author": "",
+  "modelVersion": "26.0.0",
+  "name": "usb_right_dialog",
+  "description": "usb right dialog",
+  "main": "",
+  "version": "1.0.0",
+  "dependencies": {}
+}
