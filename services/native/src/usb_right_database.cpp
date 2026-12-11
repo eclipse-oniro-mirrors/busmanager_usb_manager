@@ -108,6 +108,22 @@ int64_t UsbRightDataBase::Insert(const OHOS::NativeRdb::ValuesBucket &insertValu
     return outRowId;
 }
 
+int64_t UsbRightDataBase::Insert(const std::string &tableName, const OHOS::NativeRdb::ValuesBucket &insertValues)
+{
+    if (store_ == nullptr) {
+        USB_HILOGE(MODULE_USB_HOST, "Insert(tableName) store_ is nullptr");
+        return USB_RIGHT_RDB_NO_INIT;
+    }
+    int64_t outRowId = 0;
+    int32_t ret = store_->Insert(outRowId, tableName, insertValues);
+    USB_HILOGI(MODULE_USB_HOST, "Insert tableName=%{public}s id=%{public}" PRIu64 "", tableName.c_str(), outRowId);
+    if (ret != OHOS::NativeRdb::E_OK) {
+        USB_HILOGE(MODULE_USB_HOST, "Insert(tableName) ret :%{public}d", ret);
+        return USB_RIGHT_RDB_EXECUTE_FAILTURE;
+    }
+    return outRowId;
+}
+
 int32_t UsbRightDataBase::Update(
     int32_t &changedRows, const OHOS::NativeRdb::ValuesBucket &values, const OHOS::NativeRdb::RdbPredicates &predicates)
 {
@@ -156,11 +172,17 @@ int32_t UsbRightDataBase::Delete(const OHOS::NativeRdb::RdbPredicates &predicate
 int32_t UsbRightDataBase::Delete(
     int32_t &changedRows, const std::string &whereClause, const std::vector<std::string> &whereArgs)
 {
+    return Delete(changedRows, USB_RIGHT_TABLE_NAME, whereClause, whereArgs);
+}
+
+int32_t UsbRightDataBase::Delete(int32_t &changedRows, const std::string &tableName, const std::string &whereClause,
+    const std::vector<std::string> &whereArgs)
+{
     if (store_ == nullptr) {
         USB_HILOGE(MODULE_USB_HOST, "Delete store_ is nullptr");
         return USB_RIGHT_RDB_NO_INIT;
     }
-    int32_t ret = store_->Delete(changedRows, USB_RIGHT_TABLE_NAME, whereClause, whereArgs);
+    int32_t ret = store_->Delete(changedRows, tableName, whereClause, whereArgs);
     if (ret != OHOS::NativeRdb::E_OK) {
         USB_HILOGE(MODULE_USB_HOST, "Delete(whereClause) ret :%{public}d", ret);
         return USB_RIGHT_RDB_EXECUTE_FAILTURE;
@@ -210,6 +232,12 @@ int32_t UsbRightDataBaseCallBack::OnCreate(OHOS::NativeRdb::RdbStore &store)
         USB_HILOGE(MODULE_USB_HOST, "OnCreate failed: %{public}d", ret);
         return USB_RIGHT_RDB_EXECUTE_FAILTURE;
     }
+    sql = CREATE_USB_RIGHT_EXEMPT_TABLE;
+    ret = store.ExecuteSql(sql);
+    if (ret != OHOS::NativeRdb::E_OK) {
+        USB_HILOGE(MODULE_USB_HOST, "OnCreate exempt table failed: %{public}d", ret);
+        return USB_RIGHT_RDB_EXECUTE_FAILTURE;
+    }
     USB_HILOGI(MODULE_USB_HOST, "DB OnCreate Done: %{public}d", ret);
     return USB_RIGHT_OK;
 }
@@ -226,6 +254,15 @@ int32_t UsbRightDataBaseCallBack::OnUpgrade(OHOS::NativeRdb::RdbStore &store, in
     if (ret != OHOS::NativeRdb::E_OK) {
         // ignore sql error when tokenId is already exists
         USB_HILOGW(MODULE_USB_HOST, "DB OnUpgrade failed: %{public}d", ret);
+    }
+    if (oldVersion < DATABASE_OPEN_VERSION) {
+        // create exempt table for apps accessing usb without user authorization, idempotent sql
+        sql = CREATE_USB_RIGHT_EXEMPT_TABLE;
+        ret = store.ExecuteSql(sql);
+        if (ret != OHOS::NativeRdb::E_OK) {
+            // ignore sql error when exempt table is already exists
+            USB_HILOGW(MODULE_USB_HOST, "DB OnUpgrade exempt table failed: %{public}d", ret);
+        }
     }
     return USB_RIGHT_OK;
 }

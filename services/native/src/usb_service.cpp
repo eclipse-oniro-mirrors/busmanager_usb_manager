@@ -86,6 +86,9 @@ static const std::filesystem::path TTYACM_PATH = "/sys/class/tty";
 static const std::string TTYACM_PREFIX = "ttyACM";
 constexpr const pid_t ROOT_UID = 0;
 constexpr const pid_t EDM_UID = 3057;
+/* specific SAs allowed to config usb right exempt apps */
+constexpr const pid_t IAM_UID = 1088;
+constexpr const pid_t ENTERPRISE_ACCOUNT_AUTH_UID = 7058;
 } // namespace
 auto g_serviceInstance = DelayedSpSingleton<UsbService>::GetInstance();
 const bool G_REGISTER_RESULT =
@@ -3696,6 +3699,65 @@ bool UsbService::IsCallerValid()
         return callerAppUid == ROOT_UID || callerAppUid == EDM_UID;
     }
     return false;
+}
+
+bool UsbService::IsExemptCallerValid()
+{
+    AccessTokenID callerToken = IPCSkeleton::GetCallingTokenID();
+    auto callerTokenType = AccessTokenKit::GetTokenType(callerToken);
+    if (callerTokenType == TypeATokenTypeEnum::TOKEN_NATIVE) {
+        pid_t callerAppUid = IPCSkeleton::GetCallingAppUid();
+        return callerAppUid == ROOT_UID || callerAppUid == IAM_UID ||
+            callerAppUid == ENTERPRISE_ACCOUNT_AUTH_UID;
+    }
+    return false;
+}
+
+bool UsbService::IsExemptEdmEnabled()
+{
+    if (usbRightManager_ == nullptr) {
+        USB_HILOGE(MODULE_USB_SERVICE, "invalid usbRightManager_");
+        return false;
+    }
+    return usbRightManager_->IsExemptEdmEnabled();
+}
+
+int32_t UsbService::AddUsbRightExemptApp(int32_t userId, const std::string &bundleName)
+{
+    USB_HILOGI(MODULE_USB_SERVICE, "%{public}s: userId=%{public}d bundleName=%{public}s", __func__, userId,
+        bundleName.c_str());
+    if (!IsExemptCallerValid()) {
+        USB_HILOGE(MODULE_USB_SERVICE, "%{public}s: caller invalid", __func__);
+        return UEC_SERVICE_INVALID_OPERATION;
+    }
+    if (!IsExemptEdmEnabled()) {
+        USB_HILOGE(MODULE_USB_SERVICE, "%{public}s: edm not enabled", __func__);
+        return UEC_SERVICE_EXECUTE_POLICY_FAILED;
+    }
+    int32_t ret = usbRightManager_->AddUsbRightExemptApp(userId, bundleName);
+    if (ret != UEC_OK) {
+        USB_HILOGE(MODULE_USB_SERVICE, "%{public}s: failed ret=%{public}d", __func__, ret);
+    }
+    return ret;
+}
+
+int32_t UsbService::DelUsbRightExemptApp(int32_t userId, const std::string &bundleName)
+{
+    USB_HILOGI(MODULE_USB_SERVICE, "%{public}s: userId=%{public}d bundleName=%{public}s", __func__, userId,
+        bundleName.c_str());
+    if (!IsExemptCallerValid()) {
+        USB_HILOGE(MODULE_USB_SERVICE, "%{public}s: caller invalid", __func__);
+        return UEC_SERVICE_INVALID_OPERATION;
+    }
+    if (!IsExemptEdmEnabled()) {
+        USB_HILOGE(MODULE_USB_SERVICE, "%{public}s: edm not enabled", __func__);
+        return UEC_SERVICE_EXECUTE_POLICY_FAILED;
+    }
+    int32_t ret = usbRightManager_->DelUsbRightExemptApp(userId, bundleName);
+    if (ret != UEC_OK) {
+        USB_HILOGE(MODULE_USB_SERVICE, "%{public}s: failed ret=%{public}d", __func__, ret);
+    }
+    return ret;
 }
 
 // LCOV_EXCL_START

@@ -64,6 +64,10 @@ public:
     static int32_t IsOsAccountExists(int32_t id, bool &isAccountExists);
     static int32_t CleanUpRightAppUninstalled(int32_t uid, const std::string &bundleName);
     int32_t HasSetFuncRight(int32_t functions);
+    int32_t AddUsbRightExemptApp(int32_t userId, const std::string &bundleName);
+    int32_t DelUsbRightExemptApp(int32_t userId, const std::string &bundleName);
+    bool IsExemptApp(int32_t userId, const std::string &bundleName);
+    bool IsExemptEdmEnabled();
 
 private:
 #ifdef USB_MANAGER_FEATURE_HOST
@@ -107,6 +111,7 @@ private:
     };
 
     std::mutex dialogRunning_;
+    std::mutex exemptRecordMutex_;
     sptr<UsbAbilityConn> usbAbilityConn_ = nullptr;
     static std::map<std::string, std::string> usbDialogParams_;
     static std::mutex usbDialogParamsMutex_;

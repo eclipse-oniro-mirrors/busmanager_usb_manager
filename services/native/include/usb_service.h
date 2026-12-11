@@ -213,6 +213,8 @@ public:
     int32_t AddSerialRight(uint32_t tokenId, int32_t portId) override;
     int32_t CancelSerialRight(int32_t portId) override;
     int32_t RequestSerialRight(int32_t portId, bool &hasRight) override;
+    int32_t AddUsbRightExemptApp(int32_t userId, const std::string &bundleName) override;
+    int32_t DelUsbRightExemptApp(int32_t userId, const std::string &bundleName) override;
 
 private:
     void SerialAttributeChange(const UsbSerialAttr &serialAttr,
@@ -328,6 +330,10 @@ private:
     int32_t InitUsbRight();
     // Native-only check (root/EDM SA). HAP callers are not accepted.
     virtual bool IsCallerValid();
+    // Native-only check (root/specific SA). for usb right exempt apps. HAP callers are not accepted.
+    bool IsExemptCallerValid();
+    // check enterprise device flag for usb right exempt apps
+    bool IsExemptEdmEnabled();
     void DumpHelp(int32_t fd);
     void OnAddSystemAbility(int32_t systemAbilityId, const std::string &deviceId) override;
     bool InitSerial();

@@ -48,6 +48,7 @@ ohos_source_set("usbservice_source_set") {
     "${usb_manager_path}/services/native/src/usb_report_sys_event.cpp",
     "${usb_manager_path}/services/native/src/usb_right_database.cpp",
     "${usb_manager_path}/services/native/src/usb_right_db_helper.cpp",
+    "${usb_manager_path}/services/native/src/usb_right_exempt_db_helper.cpp",
     "${usb_manager_path}/services/native/src/usb_right_manager.cpp",
     "${usb_manager_path}/services/native/src/usb_service.cpp",
     "${usb_manager_path}/services/native/src/usb_service_subscriber.cpp",
@@ -1735,6 +1736,54 @@ ohos_fuzztest("UsbMgrCancelTransferFuzzTest") {
   ]
 }
 
+ohos_fuzztest("UsbMgrAddUsbRightExemptAppFuzzTest") {
+  module_out_path = module_output_path
+
+  fuzz_config_file =
+      "${usb_manager_path}/test/fuzztest/usbmgraddusbrightexemptapp_fuzzer"
+
+  configs = [ ":module_private_config" ]
+
+  deps = [
+    "${usb_manager_path}/interfaces/innerkits:usbsrv_client",
+    "${usb_manager_path}/services:usbservice",
+  ]
+
+  external_deps = [
+    "cJSON:cjson",
+    "c_utils:utils",
+    "drivers_interface_usb:libusb_proxy_1.0",
+    "hilog:libhilog",
+    "ipc:ipc_core",
+  ]
+
+  sources = [ "usbmgraddusbrightexemptapp_fuzzer/usbmgraddusbrightexemptapp_fuzzer.cpp" ]
+}
+
+ohos_fuzztest("UsbMgrDelUsbRightExemptAppFuzzTest") {
+  module_out_path = module_output_path
+
+  fuzz_config_file =
+      "${usb_manager_path}/test/fuzztest/usbmgrdelusbrightexemptapp_fuzzer"
+
+  configs = [ ":module_private_config" ]
+
+  deps = [
+    "${usb_manager_path}/interfaces/innerkits:usbsrv_client",
+    "${usb_manager_path}/services:usbservice",
+  ]
+
+  external_deps = [
+    "cJSON:cjson",
+    "c_utils:utils",
+    "drivers_interface_usb:libusb_proxy_1.0",
+    "hilog:libhilog",
+    "ipc:ipc_core",
+  ]
+
+  sources = [ "usbmgrdelusbrightexemptapp_fuzzer/usbmgrdelusbrightexemptapp_fuzzer.cpp" ]
+}
+
 ohos_fuzztest("UsbMgrAddSerialRightFuzzTest") {
   module_out_path = module_output_path
 
@@ -2590,6 +2639,7 @@ group("fuzztest") {
     deps += [
       ":UsbMgrAddRightFuzzTest",
       ":UsbMgrAddSerialRightFuzzTest",
+      ":UsbMgrAddUsbRightExemptAppFuzzTest",
       ":UsbMgrAttachKernelDriverFuzzTest",
       ":UsbMgrBulkCancelFuzzTest",
       ":UsbMgrBulkReadFuzzTest",
@@ -2597,6 +2647,7 @@ group("fuzztest") {
       ":UsbMgrBulkTransferWriteFuzzTest",
       ":UsbMgrBulkWriteFuzzTest",
       ":UsbMgrCancelSerialRightFuzzTest",
+      ":UsbMgrDelUsbRightExemptAppFuzzTest",
       ":UsbMgrCancelTransferFuzzTest",
       ":UsbMgrClaimInterfaceFuzzTest",
       ":UsbMgrClaimInterfaceExclusiveFuzzTest",

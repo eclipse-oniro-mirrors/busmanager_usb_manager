@@ -142,6 +142,8 @@ public:
     int32_t AddSerialRight(uint32_t tokenId, int32_t portId);
     int32_t CancelSerialRight(int32_t portId);
     int32_t RequestSerialRight(int32_t portId, bool &hasRight);
+    int32_t AddUsbRightExemptApp(int32_t userId, const std::string &bundleName);
+    int32_t DelUsbRightExemptApp(int32_t userId, const std::string &bundleName);
 private:
     UsbSrvClient();
     ~UsbSrvClient();

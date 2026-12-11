@@ -627,6 +627,59 @@ ohos_unittest("test_usbhostmanagercase") {
   ]
 }
 
+ohos_unittest("test_usb_right_exempt") {
+  module_out_path = module_output_path
+  sources = [ "src/usb_right_exempt_test.cpp" ]
+
+  configs = [
+    "${utils_path}:utils_config",
+    ":module_private_config",
+  ]
+  defines = [ "private=public" ]
+  if (usb_manager_pass_through) {
+    defines += [ "USB_MANAGER_PASS_THROUGH" ]
+  }
+  if (usb_manager_feature_host) {
+    defines += [ "USB_MANAGER_FEATURE_HOST" ]
+  }
+  if (usb_manager_feature_device) {
+    defines += [ "USB_MANAGER_FEATURE_DEVICE" ]
+  }
+
+  deps = [
+    "${usb_manager_path}/interfaces/innerkits:usbsrv_client",
+    "${usb_manager_path}/services:usbservice",
+    "${usb_manager_path}/test/fuzztest:usbservice_source_set",
+  ]
+
+  external_deps = [
+    "ability_base:want",
+    "ability_runtime:ability_connect_callback_stub",
+    "access_token:libaccesstoken_sdk",
+    "access_token:libnativetoken",
+    "access_token:libtoken_setproc",
+    "bundle_framework:appexecfwk_base",
+    "bundle_framework:appexecfwk_core",
+    "cJSON:cjson",
+    "c_utils:utils",
+    "common_event_service:cesfwk_innerkits",
+    "data_share:datashare_common",
+    "drivers_interface_usb:libserial_proxy_1.0",
+    "drivers_interface_usb:libusb_proxy_1.0",
+    "eventhandler:libeventhandler",
+    "googletest:gtest_main",
+    "hilog:libhilog",
+    "init:libbegetutil",
+    "ipc:ipc_core",
+    "memmgr:memmgrclient",
+    "os_account:os_account_innerkits",
+    "safwk:system_ability_fwk",
+    "relational_store:native_rdb",
+    "relational_store:native_dataability",
+    "samgr:samgr_proxy",
+  ]
+}
+
 ohos_unittest("test_usb_calling_appuid") {
   module_out_path = module_output_path
   sources = [ "src/usb_calling_appuid_test.cpp" ]
@@ -960,6 +1013,7 @@ group("unittest") {
     ":test_usbdevicepipe",
     ":test_usbdevicestatus",
     ":test_usbdfx",
+    ":test_usb_right_exempt",
     ":test_usbevent",
     ":test_usbhubdevice",
     ":test_usbmanageinterface",
