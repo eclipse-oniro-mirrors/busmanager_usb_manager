@@ -2043,7 +2043,7 @@ ohos_fuzztest("UsbMgrOpenDeviceWithMonitorFuzzTest") {
 
   deps = [
     "${usb_manager_path}/interfaces/innerkits:usbsrv_client",
-    "${usb_manager_path}/services:usbservice",
+    ":usbservice_source_set",
   ]
 
   defines = [
@@ -2068,6 +2068,88 @@ ohos_fuzztest("UsbMgrOpenDeviceWithMonitorFuzzTest") {
   ]
 
   sources = [ "usbmgropendevicewithmonitor_fuzzer/usbmgropendevicewithmonitor_fuzzer.cpp" ]
+}
+
+ohos_fuzztest("UsbMgrDeviceControlCallbackFuzzTest") {
+  module_out_path = module_output_path
+
+  fuzz_config_file =
+      "${usb_manager_path}/test/fuzztest/usbmgrdevicecontrolcallback_fuzzer"
+
+  configs = [ ":module_private_config" ]
+
+  deps = [
+    "${usb_manager_path}/interfaces/innerkits:usbsrv_client",
+    ":usbservice_source_set",
+  ]
+
+  if (defined(defines)) {
+    defines += [ "private=public" ]
+  } else {
+    defines = [ "private=public" ]
+  }
+
+  defines += [ "USB_MANAGER_FEATURE_HOST" ]
+
+  external_deps = [
+    "ability_runtime:ability_manager",
+    "access_token:libaccesstoken_sdk",
+    "access_token:libnativetoken_shared",
+    "access_token:libtoken_setproc",
+    "c_utils:utils",
+    "drivers_interface_usb:libserial_proxy_1.0",
+    "drivers_interface_usb:libusb_proxy_1.0",
+    "drivers_interface_usb:libusb_proxy_1.2",
+    "drivers_interface_usb:usb_idl_headers_1.2",
+    "hilog:libhilog",
+    "ipc:ipc_core",
+    "safwk:system_ability_fwk",
+    "selinux_adapter:librestorecon",
+  ]
+
+  sources =
+      [ "usbmgrdevicecontrolcallback_fuzzer/usbmgrdevicecontrolcallback_fuzzer.cpp" ]
+}
+
+ohos_fuzztest("UsbMgrDynamicControlParamFuzzTest") {
+  module_out_path = module_output_path
+
+  fuzz_config_file =
+      "${usb_manager_path}/test/fuzztest/usbmgrdynamiccontrolparam_fuzzer"
+
+  configs = [ ":module_private_config" ]
+
+  deps = [
+    "${usb_manager_path}/interfaces/innerkits:usbsrv_client",
+    ":usbservice_source_set",
+  ]
+
+  if (defined(defines)) {
+    defines += [ "private=public" ]
+  } else {
+    defines = [ "private=public" ]
+  }
+
+  defines += [ "USB_MANAGER_FEATURE_HOST" ]
+
+  external_deps = [
+    "ability_runtime:ability_manager",
+    "access_token:libaccesstoken_sdk",
+    "access_token:libnativetoken_shared",
+    "access_token:libtoken_setproc",
+    "c_utils:utils",
+    "drivers_interface_usb:libserial_proxy_1.0",
+    "drivers_interface_usb:libusb_proxy_1.0",
+    "drivers_interface_usb:libusb_proxy_1.2",
+    "drivers_interface_usb:usb_idl_headers_1.2",
+    "hilog:libhilog",
+    "ipc:ipc_core",
+    "safwk:system_ability_fwk",
+    "selinux_adapter:librestorecon",
+  ]
+
+  sources =
+      [ "usbmgrdynamiccontrolparam_fuzzer/usbmgrdynamiccontrolparam_fuzzer.cpp" ]
 }
 
 ohos_fuzztest("UsbMgrAddRightFuzzTest") {
@@ -2536,6 +2618,8 @@ group("fuzztest") {
       ":UsbMgrManageDevicePolicyFuzzTest",
       ":UsbMgrManageGlobalInterfaceFuzzTest",
       ":UsbMgrManageManageInterfaceTypeFuzzTest",
+      ":UsbMgrDeviceControlCallbackFuzzTest",
+      ":UsbMgrDynamicControlParamFuzzTest",
       ":UsbMgrOpenDeviceFuzzTest",
       ":UsbMgrOpenDeviceWithMonitorFuzzTest",
       ":UsbMgrParallelizeFuzzTest",
