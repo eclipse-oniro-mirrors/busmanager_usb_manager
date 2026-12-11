@@ -129,10 +129,6 @@ constexpr const char* USB_DEV_FS_PATH = "/dev/bus/usb";
 #ifdef USB_MANAGER_PASS_THROUGH
 const std::string SERVICE_NAME = "usb_host_interface_service";
 #endif // USB_MANAGER_PASS_THROUGH
-#ifdef USB_SERVICE_TEST
-// Test-only override: <0 uses the production parameter path, 0/1 forces the result.
-std::atomic<int32_t> g_edmEnabledForTest{-1};
-#endif // USB_SERVICE_TEST
 
 UsbHostManager::UsbHostManager(SystemAbility *systemAbility)
 {
@@ -226,17 +222,6 @@ void UsbHostManager::BulkCallbackDeathRecipient::OnRemoteDied(const wptr<IRemote
         USB_HILOGE(MODULE_USB_HOST, "BulkCallbackDeathRecipient UnRegBulkCallback ret:%{public}d", ret);
     }
 }
-
-#ifdef USB_SERVICE_TEST
-void UsbHostManager::TestTriggerBulkCallbackDeath(const HDI::Usb::V1_0::UsbDev &devInfo,
-    const HDI::Usb::V1_0::UsbPipe &pipe, uint32_t callerTokenId)
-{
-    sptr<BulkCallbackDeathRecipient> recipient =
-        new BulkCallbackDeathRecipient(devInfo, pipe, this, callerTokenId);
-    wptr<IRemoteObject> remoteWptr = nullptr;
-    recipient->OnRemoteDied(remoteWptr);
-}
-#endif // USB_SERVICE_TEST
 
 void UsbHostManager::UsbEdmLoadCallback::OnLoadSystemAbilitySuccess(
     int32_t systemAbilityId, const sptr<IRemoteObject>& remoteObject)
@@ -1886,21 +1871,8 @@ std::string UsbHostManager::GetDevStringValFromIdx(uint8_t busNum, uint8_t devAd
     return strDesc;
 }
 
-#ifdef USB_SERVICE_TEST
-void UsbHostManager::SetEdmEnabledForTest(int32_t value)
-{
-    g_edmEnabledForTest.store(value);
-}
-#endif // USB_SERVICE_TEST
-
 bool UsbHostManager::IsEdmEnabled()
 {
-#ifdef USB_SERVICE_TEST
-    int32_t edmOverride = g_edmEnabledForTest.load();
-    if (edmOverride >= 0) {
-        return edmOverride == 1;
-    }
-#endif // USB_SERVICE_TEST
     std::string edmParaValue = OHOS::system::GetParameter("persist.edm.enterprise_config_enable", "false");
     USB_HILOGI(MODULE_USB_HOST, "edmParaValue enterprise_config_enable value is %{public}s", edmParaValue.c_str());
     return edmParaValue == "true";

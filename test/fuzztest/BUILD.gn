@@ -29,12 +29,6 @@ config("usbsrv_public_config") {
   cflags = [ "-Wno-tautological-constant-out-of-range-compare" ]
 }
 
-# Exposes the test-only override hooks (SetCallerValidForTest/SetEdmEnabledForTest)
-# to test binaries only. Production builds keep the hooks compiled out.
-config("usbservice_test_config") {
-  defines = [ "USB_SERVICE_TEST" ]
-}
-
 ohos_source_set("usbservice_source_set") {
   sanitize = {
     integer_overflow = true
@@ -67,7 +61,6 @@ ohos_source_set("usbservice_source_set") {
 
   public_configs = [
     ":usbsrv_public_config",
-    ":usbservice_test_config",
   ]
   deps = [ "${usb_manager_path}/interfaces/innerkits:usb_server_stub" ]
   defines = []
