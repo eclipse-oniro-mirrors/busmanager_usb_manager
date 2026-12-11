@@ -46,11 +46,11 @@ Target: generic coding agents (OpenCode, Claude Code, Copilot, Codex, etc.).
 ```
 usb_manager/
 ├── interfaces/
-│   ├── innerkits/       # C++ APIs (UsbSrvClient, data models) + IPC stubs/proxies
+│   ├── innerkits/       # C++ APIs (UsbSrvClient, data models) + IPC contract IDL files (IUsbServer.idl)
 │   └── kits/js/napi/    # NAPI bindings: usb, usbmanager, serial modules
 ├── services/
 │   ├── native/          # C++ service impl (usb_service.cpp + host/device/port managers)
-│   └── zidl/            # IPC interface definitions (.idl files)
+│   └── zidl/            # Legacy IPC interface-code enum only (not compiled; IDL in interfaces/innerkits is the source of truth)
 ├── frameworks/
 │   ├── dialog/          # UI dialog for device permission requests
 │   └── ets/taihe/       # ArkTS UI components and settings
@@ -84,6 +84,32 @@ usb_manager/
 
 ## When to read deeper documentation
 
+### Knowledge docs routing (docs/knowledge, six-file plugin structure)
+
+System-generated knowledge base covering business, architecture, standards, terminology, entities and technical mechanisms. Route to it by question type:
+
+| Question | Read first |
+| --- | --- |
+| Business positioning, responsibility boundaries, upstream/downstream | [docs/knowledge/business-context.md](docs/knowledge/business-context.md) |
+| Architecture, call chains, layering, concurrency boundaries | [docs/knowledge/architecture.md](docs/knowledge/architecture.md) |
+| Domain constraints before changing code | [docs/knowledge/coding-standards.md](docs/knowledge/coding-standards.md) |
+| Terminology and easily confused concepts (deviceName dual encoding, pass-through vs HAL, three error-code systems, gadget functions) | [docs/knowledge/glossary.md](docs/knowledge/glossary.md) |
+| Entities, states, relationships, lifecycles (UsbDevice, right records, claim state, serial/accessory sessions, functions, ports) | [docs/knowledge/usbmgr-Entity.md](docs/knowledge/usbmgr-Entity.md) |
+| Technical mechanisms: principles, usage and constraints (SA/IPC, HDI dual-mode, hot-plug, permission dialog, EDM policy, transfers, gadget, port, serial, DFX) | [docs/knowledge/usbmgr-Technology.md](docs/knowledge/usbmgr-Technology.md) |
+
+On-demand reading order: for permission-flow tasks read business-context.md then usbmgr-Technology.md (permission dialog section); for API/IPC changes read coding-standards.md then architecture.md (constraints); look up single terms in glossary.md directly.
+
+### API knowledge routing (docs/api-knowledge)
+
+System-generated API knowledge base for SDD requirement development: what APIs exist, their contracts, how to combine them per scenario, and rules for adding/modifying APIs. Route to it by question type:
+
+| Question | Read first |
+| --- | --- |
+| Which API faces exist (Inner/SA IPC/CAPI/NAPI/Taihe/CLI/config), who consumes them, how stable | [docs/api-knowledge/api-inventory.md](docs/api-knowledge/api-inventory.md) |
+| A specific API's signature, semantics, error codes, threading, permissions, code anchors | [docs/api-knowledge/usbmgr-Api.md](docs/api-knowledge/usbmgr-Api.md) |
+| Scenario recipes: which APIs to combine and usage skeletons (device access, transfers, serial, event subscription) | [docs/api-knowledge/usbmgr-Api-Usage.md](docs/api-knowledge/usbmgr-Api-Usage.md) |
+| Rules for adding/modifying APIs (naming, error-code segments, IDL line-order compatibility, syscap, DFX) | [docs/api-knowledge/api-conventions.md](docs/api-knowledge/api-conventions.md) |
+
 **Task-based routing:**
 - Adding/modifying public APIs → Read `README.md` "Available APIs" section
 - Changing permission flow → Read `services/native/src/usb_right_manager.cpp` and `services/native/src/usb_right_db_helper.cpp`
@@ -94,7 +120,8 @@ usb_manager/
 
 **Path-based routing:**
 - Touching `interfaces/kits/js/napi/` → Read NAPI `BUILD.gn` and corresponding C++ API headers in `interfaces/innerkits/native/include/`
-- Touching `services/zidl/` → Read IDL documentation and generated-code boundaries section below
+- Touching `interfaces/innerkits/*.idl` → IDL is the IPC line-order source of truth; read the SA IPC contract section in [docs/api-knowledge/usbmgr-Api.md](docs/api-knowledge/usbmgr-Api.md) and generated-code boundaries section below
+- Touching `services/zidl/` → Legacy interface-code enum only (not compiled, may drift from IDL); do not use it as a change basis
 - Touching `frameworks/dialog/` → Read UI architecture and verify NAPI API compatibility
 - Touching `sa_profile/` → Read System Ability lifecycle docs and `services/usb_service.cfg`
 - Touching `services/native/src/usb_right_manager.cpp` → Read permission flow section and `usb_right_db_helper.cpp`
@@ -273,7 +300,7 @@ Task is done when ALL of the following are true:
 
 ## Generated-code boundaries
 
-- IDL files in `services/zidl/` generate IPC stubs/proxies—do not edit generated code
+- IDL files in `interfaces/innerkits/` (IUsbServer.idl, UsbServerTypes.idl, callback IDLs) generate IPC stubs/proxies—do not edit generated code; `services/zidl/include/usb_service_ipc_interface_code.h` is a legacy enum copy with no compile references, not the line-order source of truth
 - NAPI bindings in `interfaces/kits/js/napi/` must match C++ APIs—update both together
 - `.clang-format` is the formatting source of truth—do not bypass
 
