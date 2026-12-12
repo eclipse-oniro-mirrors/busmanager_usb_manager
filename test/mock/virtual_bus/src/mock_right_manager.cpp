@@ -181,5 +181,24 @@ int32_t UsbRightManager::HasSetFuncRight(int32_t functions)
     (void)functions;
     return g_mockRightAllowed ? UEC_OK : UEC_SERVICE_PERMISSION_DENIED;
 }
+
+bool UsbRightManager::IsExemptEdmEnabled()
+{
+    return false;
+}
+
+int32_t UsbRightManager::AddUsbRightExemptApp(int32_t userId, const std::string &bundleName)
+{
+    (void)userId;
+    (void)bundleName;
+    return g_mockRightAllowed ? UEC_OK : UEC_SERVICE_PERMISSION_DENIED;
+}
+
+int32_t UsbRightManager::DelUsbRightExemptApp(int32_t userId, const std::string &bundleName)
+{
+    (void)userId;
+    (void)bundleName;
+    return g_mockRightAllowed ? UEC_OK : UEC_SERVICE_PERMISSION_DENIED;
+}
 } // namespace USB
 } // namespace OHOS

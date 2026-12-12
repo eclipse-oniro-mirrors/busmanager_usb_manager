@@ -34,7 +34,9 @@ static std::string USB_RIGHT_DB_PATH = "/data/service/el1/public/usb_service/";
 
 constexpr const char *USB_RIGHT_DB_NAME = "usbRight.db";
 constexpr const char *USB_RIGHT_TABLE_NAME = "usbRightInfoTable";
-constexpr int32_t DATABASE_OPEN_VERSION = 2;
+constexpr const char *USB_RIGHT_EXEMPT_TABLE_NAME = "usbRightExemptInfoTable";
+/* v3: add usb right exempt table for apps accessing usb without user authorization */
+constexpr int32_t DATABASE_OPEN_VERSION = 3;
 
 constexpr const char *CREATE_USB_RIGHT_TABLE = "CREATE TABLE IF NOT EXISTS [usbRightInfoTable]("
                                                "[id] INTEGER PRIMARY KEY AUTOINCREMENT, "
@@ -46,18 +48,25 @@ constexpr const char *CREATE_USB_RIGHT_TABLE = "CREATE TABLE IF NOT EXISTS [usbR
                                                "[deviceName] TEXT,"
                                                "[bundleName] TEXT,"
                                                "[tokenId] TEXT);";
+constexpr const char *CREATE_USB_RIGHT_EXEMPT_TABLE = "CREATE TABLE IF NOT EXISTS [usbRightExemptInfoTable]("
+                                               "[id] INTEGER PRIMARY KEY AUTOINCREMENT, "
+                                               "[uid] INTEGER, "
+                                               "[bundleName] TEXT);";
 constexpr const char *SQL_ADD_TOKEN_ID = "ALTER TABLE usbRightInfoTable ADD COLUMN tokenId TEXT DEFAULT ''";
 
 class UsbRightDataBase {
 public:
     static std::shared_ptr<UsbRightDataBase> GetInstance();
     int64_t Insert(const OHOS::NativeRdb::ValuesBucket &insertValues);
+    int64_t Insert(const std::string &tableName, const OHOS::NativeRdb::ValuesBucket &insertValues);
     int32_t Update(int32_t &changedRows, const OHOS::NativeRdb::ValuesBucket &values,
         const OHOS::NativeRdb::RdbPredicates &predicates);
     int32_t Update(int32_t &changedRows, const OHOS::NativeRdb::ValuesBucket &values, const std::string &whereClause,
         const std::vector<std::string> &whereArgs);
     int32_t Delete(const OHOS::NativeRdb::RdbPredicates &rdbPredicates);
     int32_t Delete(int32_t &changedRows, const std::string &whereClause, const std::vector<std::string> &whereArgs);
+    int32_t Delete(int32_t &changedRows, const std::string &tableName, const std::string &whereClause,
+        const std::vector<std::string> &whereArgs);
     int32_t ExecuteSql(const std::string &sql,
         const std::vector<OHOS::NativeRdb::ValueObject> &bindArgs = std::vector<OHOS::NativeRdb::ValueObject>());
     std::shared_ptr<OHOS::NativeRdb::ResultSet> QuerySql(

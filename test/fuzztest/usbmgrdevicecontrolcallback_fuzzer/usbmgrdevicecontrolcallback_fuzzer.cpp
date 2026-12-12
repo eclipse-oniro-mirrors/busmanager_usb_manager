@@ -83,11 +83,8 @@ bool UsbMgrDeviceControlCallbackFuzzTest(const uint8_t *rawData, size_t size)
         return false;
     }
 
-    UsbService::SetCallerValidForTest(1);
-
     sptr<MockDeviceControlRemote> remote = new (std::nothrow) MockDeviceControlRemote();
     if (remote == nullptr) {
-        UsbService::SetCallerValidForTest(-1);
         return false;
     }
 
@@ -125,10 +122,8 @@ bool UsbMgrDeviceControlCallbackFuzzTest(const uint8_t *rawData, size_t size)
     service->NotifyDeviceControlEvent(device, !attached);
     service->UnRegDeviceControlCallback(remote);
 
-    UsbService::SetCallerValidForTest(0);
     service->RegDeviceControlCallback(remote);
     service->UnRegDeviceControlCallback(remote);
-    UsbService::SetCallerValidForTest(-1);
     return true;
 }
 } // namespace USB

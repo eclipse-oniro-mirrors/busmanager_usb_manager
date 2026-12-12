@@ -103,4 +103,6 @@ interface OHOS.USB.IUsbServer {
     void HasSerialRight([in] int portId, [out]boolean hasRight);
     void RequestSerialRight([in] int portId, [out]boolean hasRight);
     void CancelSerialRight([in] int portId);
+    void AddUsbRightExemptApp([in] int userId, [in] String bundleName);
+    void DelUsbRightExemptApp([in] int userId, [in] String bundleName);
 }
