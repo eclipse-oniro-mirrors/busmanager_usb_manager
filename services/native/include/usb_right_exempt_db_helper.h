@@ -41,13 +41,13 @@ public:
     /* query total record count of exempt table */
     int32_t QueryExemptRecordCount(uint32_t &count);
     /* query (user, app) record count of exempt table */
-    int32_t QueryExemptRecord(int32_t uid, const std::string &bundleName, uint32_t &count);
+    int32_t QueryExemptRecord(int32_t userId, const std::string &bundleName, uint32_t &count);
     /* add (user, app) exempt record */
-    int32_t AddExemptRecord(int32_t uid, const std::string &bundleName);
+    int32_t AddExemptRecord(int32_t userId, const std::string &bundleName);
     /* delete (user, app) exempt record, changedRows is 0 when target record not exists */
-    int32_t DeleteExemptRecord(int32_t uid, const std::string &bundleName, uint32_t &changedRows);
+    int32_t DeleteExemptRecord(int32_t userId, const std::string &bundleName, uint32_t &changedRows);
     /* delete (user) exempt record, changedRows is 0 when target record not exists */
-    int32_t DeleteUidExemptRecord(int32_t uid, uint32_t &changedRows);
+    int32_t DeleteUidExemptRecord(int32_t userId, uint32_t &changedRows);
 
 private:
     UsbRightExemptDbHelper();
