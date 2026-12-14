@@ -408,19 +408,22 @@ void SerialManager::SerialGetAttributeDump(int32_t fd, const std::vector<std::st
             }
             int32_t portId = static_cast<int32_t>(serialPortList[i].portId);
             ret = SerialGetAttribute(portId, attribute);
-            if (ret != UEC_OK) {
-                ret = SerialOpen(portId);
-                if (ret != UEC_OK) {
-                    USB_HILOGE(MODULE_USB_SERIAL, "SerialOpen failed");
-                    dprintf(fd, "Port %zu: port does not exist\n", portId);
-                    continue;
-                }
-                ret = SerialGetAttribute(portId, attribute);
-                if (ret != UEC_OK) {
-                    USB_HILOGE(MODULE_USB_SERIAL, "SerialGetAttribute failed");
-                }
-                SerialClose(portId);
+            if (ret == UEC_OK) {
+                dprintf(fd, "Port %zu: baudrate: %u stopBits:%u parity:%u dataBits:%u\n",
+                    i, attribute.baudrate, attribute.stopBits, attribute.parity, attribute.dataBits);
+                continue;
             }
+            ret = SerialOpen(portId);
+            if (ret != UEC_OK) {
+                USB_HILOGE(MODULE_USB_SERIAL, "SerialOpen failed");
+                dprintf(fd, "Port %zu: port does not exist\n", portId);
+                continue;
+            }
+            ret = SerialGetAttribute(portId, attribute);
+            if (ret != UEC_OK) {
+                USB_HILOGE(MODULE_USB_SERIAL, "SerialGetAttribute failed");
+            }
+            SerialClose(portId);
             if (ret == UEC_OK) {
                 dprintf(fd, "Port %zu: baudrate: %u stopBits:%u parity:%u dataBits:%u\n",
                     i, attribute.baudrate, attribute.stopBits, attribute.parity, attribute.dataBits);

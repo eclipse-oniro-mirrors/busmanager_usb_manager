@@ -799,7 +799,7 @@ int32_t UsbRightManager::CleanUpRightAppUninstalled(int32_t uid, int32_t &totalA
     std::shared_ptr<UsbRightDbHelper> helper = UsbRightDbHelper::GetInstance();
     if (helper == nullptr) {
         USB_HILOGE(MODULE_USB_HOST, "helper is nullptr, false");
-        return USB_RIGHT_RDB_EXECUTE_FAILURE;
+        return USB_RIGHT_RDB_EXECUTE_FAILTURE;
     }
     int32_t ret = helper->QueryRightRecordApps(uid, apps);
     if (ret < 0) {
@@ -834,7 +834,7 @@ int32_t UsbRightManager::CleanUpRightAppUninstalled(int32_t uid, const std::stri
     std::shared_ptr<UsbRightDbHelper> helper = UsbRightDbHelper::GetInstance();
     if (helper == nullptr) {
         USB_HILOGE(MODULE_USB_HOST, "helper is nullptr, false");
-        return USB_RIGHT_RDB_EXECUTE_FAILURE;
+        return USB_RIGHT_RDB_EXECUTE_FAILTURE;
     }
     int32_t ret = helper->QueryRightRecordApps(uid, apps);
     if (ret < 0) {

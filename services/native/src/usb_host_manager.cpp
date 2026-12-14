@@ -278,7 +278,8 @@ void UsbHostManager::ExecuteEdmStrategy()
     }
 
     if (!disableType.empty()) {
-        ret = isPermTypePolicy_.load() ? ManageUsbType(disableType, true) : ExecuteManageInterfaceType(disableType, true);
+        ret = isPermTypePolicy_.load() ?
+            ManageUsbType(disableType, true) : ExecuteManageInterfaceType(disableType, true);
         if (ret != UEC_OK) {
             USB_HILOGE(MODULE_USB_HOST, "ExecuteManageInterfaceType failed");
         }
