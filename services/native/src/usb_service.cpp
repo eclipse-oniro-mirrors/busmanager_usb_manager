@@ -1099,43 +1099,59 @@ int32_t UsbService::ClaimInterfaceExclusive(uint8_t busNum, uint8_t devAddr, uin
         if (it != claimStateMap_.end()) {
             if (it->second.exclusiveOwner == tokenId) {
                 isRepeat = true;
-            } else if (it->second.exclusiveOwner != 0) {
-                return UEC_INTERFACE_BUSY;
-            } else if (it->second.normalClaimed) {
+            } else if (it->second.exclusiveOwner != 0 || it->second.normalClaimed) {
                 return UEC_INTERFACE_BUSY;
             }
         }
+        if (cb == nullptr) {
+            USB_HILOGE(MODULE_USB_HOST, "ClaimInterfaceExclusive cb is nullptr");
+            return UEC_SERVICE_INVALID_VALUE;
+        }
+        sptr<ClaimDeathRecipient> recipient =
+            new ClaimDeathRecipient(busNum, devAddr, interfaceid, tokenId);
+        if (recipient == nullptr || !cb->AsObject()->AddDeathRecipient(recipient)) {
+            USB_HILOGE(MODULE_USB_HOST, "ClaimInterfaceExclusive add DeathRecipient failed");
+            return UEC_SERVICE_ADD_DEATH_RECIPIENT_FAILED;
+        }
+        if (isRepeat) {
+            if (it->second.notifyCallback != nullptr && it->second.claimRecipient != nullptr) {
+                it->second.notifyCallback->AsObject()->RemoveDeathRecipient(it->second.claimRecipient);
+            }
+            it->second.notifyCallback = cb;
+            it->second.claimRecipient = recipient;
+        } else {
+            claimStateMap_[key].exclusiveOwner = tokenId;
+            claimStateMap_[key].notifyCallback = cb;
+            claimStateMap_[key].claimRecipient = recipient;
+        }
     }
+
     int32_t ret = usbHostManager_->ClaimInterface(busNum, devAddr, interfaceid, force);
     if (ret != UEC_OK) {
+        RollbackExclusiveReserve(key, tokenId, isRepeat);
         return ret;
     }
-    RegisterExclusiveCallback(key, busNum, devAddr, interfaceid, tokenId, cb, isRepeat);
     return UEC_OK;
 }
 
-void UsbService::RegisterExclusiveCallback(const std::string &key, uint8_t busNum, uint8_t devAddr,
-    uint8_t interfaceid, uint32_t tokenId, const sptr<IClaimExclusiveCallback> &cb, bool isRepeat)
+void UsbService::RollbackExclusiveReserve(const std::string &key, uint32_t tokenId, bool isRepeat)
 {
-    if (cb == nullptr) {
-        return;
-    }
-    sptr<ClaimDeathRecipient> recipient =
-        new ClaimDeathRecipient(busNum, devAddr, interfaceid, tokenId);
-    if (recipient == nullptr || !cb->AsObject()->AddDeathRecipient(recipient)) {
-        USB_HILOGE(MODULE_USB_HOST, "ClaimInterfaceExclusive add DeathRecipient failed");
+    if (isRepeat) {
         return;
     }
     std::lock_guard<std::mutex> guard(claimMutex_);
-    auto &state = claimStateMap_[key];
-    if (!isRepeat) {
-        state.exclusiveOwner = tokenId;
+    auto it = claimStateMap_.find(key);
+    if (it != claimStateMap_.end() && it->second.exclusiveOwner == tokenId) {
+        if (it->second.notifyCallback != nullptr && it->second.claimRecipient != nullptr) {
+            it->second.notifyCallback->AsObject()->RemoveDeathRecipient(it->second.claimRecipient);
+        }
+        it->second.exclusiveOwner = 0;
+        it->second.notifyCallback = nullptr;
+        it->second.claimRecipient = nullptr;
+        if (!it->second.normalClaimed) {
+            claimStateMap_.erase(it);
+        }
     }
-    if (state.notifyCallback != nullptr && state.claimRecipient != nullptr) {
-        state.notifyCallback->AsObject()->RemoveDeathRecipient(state.claimRecipient);
-    }
-    state.notifyCallback = cb;
-    state.claimRecipient = recipient;
 }
 
 int32_t UsbService::SetInterface(uint8_t busNum, uint8_t devAddr, uint8_t interfaceid, uint8_t altIndex)
