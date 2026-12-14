@@ -384,7 +384,7 @@ bool SerialManager::CheckDataAndProcessPortId(int32_t fd, const std::vector<std:
         }
         SerialClose(portId);
     }
-    dprintf(fd, "Port %zu: baudrate: %zu stopBits:%zu parity:%zu dataBits:%zu\n",
+    dprintf(fd, "Port %d: baudrate: %u stopBits:%u parity:%u dataBits:%u\n",
         portId, attribute.baudrate, attribute.stopBits, attribute.parity, attribute.dataBits);
     return true;
 }
@@ -392,7 +392,7 @@ bool SerialManager::CheckDataAndProcessPortId(int32_t fd, const std::vector<std:
 void SerialManager::SerialGetAttributeDump(int32_t fd, const std::vector<std::string>& args)
 {
     size_t size = args.size();
-    OHOS::HDI::Usb::Serial::V1_0::SerialAttribute attribute;
+    OHOS::HDI::Usb::Serial::V1_0::SerialAttribute attribute{};
     if (size == 1) {
         std::vector<OHOS::HDI::Usb::Serial::V1_0::SerialPort> serialPortList;
         int32_t ret = SerialGetPortList(serialPortList);
@@ -409,12 +409,22 @@ void SerialManager::SerialGetAttributeDump(int32_t fd, const std::vector<std::st
             int32_t portId = static_cast<int32_t>(serialPortList[i].portId);
             ret = SerialGetAttribute(portId, attribute);
             if (ret != UEC_OK) {
-                SerialOpen(portId);
-                SerialGetAttribute(portId, attribute);
+                ret = SerialOpen(portId);
+                if (ret != UEC_OK) {
+                    USB_HILOGE(MODULE_USB_SERIAL, "SerialOpen failed");
+                    dprintf(fd, "Port %zu: port does not exist\n", portId);
+                    continue;
+                }
+                ret = SerialGetAttribute(portId, attribute);
+                if (ret != UEC_OK) {
+                    USB_HILOGE(MODULE_USB_SERIAL, "SerialGetAttribute failed");
+                }
                 SerialClose(portId);
             }
-            dprintf(fd, "Port %zu: baudrate: %zu stopBits:%zu parity:%zu dataBits:%zu\n",
-                i, attribute.baudrate, attribute.stopBits, attribute.parity, attribute.dataBits);
+            if (ret == UEC_OK) {
+                dprintf(fd, "Port %zu: baudrate: %u stopBits:%u parity:%u dataBits:%u\n",
+                    i, attribute.baudrate, attribute.stopBits, attribute.parity, attribute.dataBits);
+            }
         }
     } else if (size == DUMP_PARAMS_NUM_2) {
         if (!CheckDataAndProcessPortId(fd, args, attribute)) {

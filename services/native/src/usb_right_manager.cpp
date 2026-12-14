@@ -477,9 +477,9 @@ int32_t UsbRightManager::CancelDeviceRight(const std::string &deviceName, const 
     }
     int32_t ret = helper->DeleteRightRecord(userId, deviceName, bundleName, tokenId);
     if (ret < 0) {
-        USB_HILOGW(MODULE_USB_HOST, "delete failed: %{public}s/%{public}s/%{public}d", deviceName.c_str(),
+        USB_HILOGW(MODULE_USB_HOST, "delete failed: %{private}s/%{public}s/%{public}d", deviceName.c_str(),
             bundleName.c_str(), userId);
-        return UEC_OK;
+        return UEC_SERVICE_DATABASE_OPERATION_FAILED;
     }
     return UEC_OK;
 }
@@ -799,11 +799,15 @@ int32_t UsbRightManager::CleanUpRightAppUninstalled(int32_t uid, int32_t &totalA
     std::shared_ptr<UsbRightDbHelper> helper = UsbRightDbHelper::GetInstance();
     if (helper == nullptr) {
         USB_HILOGE(MODULE_USB_HOST, "helper is nullptr, false");
-        return false;
+        return USB_RIGHT_RDB_EXECUTE_FAILURE;
     }
     int32_t ret = helper->QueryRightRecordApps(uid, apps);
-    if (ret <= 0) {
-        /* error or empty record */
+    if (ret < 0) {
+        /* error */
+        return ret;
+    }
+    if (ret == 0) {
+        /* empty record */
         return USB_RIGHT_NOP;
     }
     totalApps = static_cast<int32_t>(apps.size());
@@ -830,11 +834,15 @@ int32_t UsbRightManager::CleanUpRightAppUninstalled(int32_t uid, const std::stri
     std::shared_ptr<UsbRightDbHelper> helper = UsbRightDbHelper::GetInstance();
     if (helper == nullptr) {
         USB_HILOGE(MODULE_USB_HOST, "helper is nullptr, false");
-        return false;
+        return USB_RIGHT_RDB_EXECUTE_FAILURE;
     }
     int32_t ret = helper->QueryRightRecordApps(uid, apps);
-    if (ret <= 0) {
-        /* error or empty record */
+    if (ret < 0) {
+        /* error */
+        return ret;
+    }
+    if (ret == 0) {
+        /* empty record */
         return USB_RIGHT_NOP;
     }
     int32_t index = 0;
