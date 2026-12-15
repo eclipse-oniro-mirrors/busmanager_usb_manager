@@ -80,6 +80,7 @@ private:
     uint32_t antiShakeDelayTimerId_ {UINT32_MAX};
     sptr<HDI::Usb::V1_2::IUsbInterface> usbdImpl_ = nullptr;
     std::map<char, int> base64Map_;
+    std::mutex mutexHandleEvent_;
 #ifdef USB_MANAGER_V2_0
     sptr<HDI::Usb::V2_0::IUsbDeviceInterface> usbDeviceInterface_ = nullptr;
 #endif // USB_MANAGER_V2_0

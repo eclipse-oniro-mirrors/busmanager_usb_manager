@@ -147,6 +147,7 @@ int32_t UsbAccessoryManager::SetUsbd(const sptr<OHOS::HDI::Usb::V1_2::IUsbInterf
 void UsbAccessoryManager::GetAccessoryList(const std::string &bundleName,
     std::vector<USBAccessory> &accessoryList)
 {
+    std::lock_guard<std::mutex> guard(mutexHandleEvent_);
     if (accStatus_.load() == ACC_START) {
         USBAccessory access = this->accessory;
         access.SetSerialNumber(bundleName + this->accessory.GetSerialNumber());
@@ -340,6 +341,7 @@ void UsbAccessoryManager::HandleEvent(int32_t status, bool delayProcess)
         return;
     }
 #endif // USB_MANAGER_V2_0
+    std::lock_guard<std::mutex> guard(mutexHandleEvent_);
     eventStatus_.store(status);
     if (delayProcess) {
         UsbTimerWrapper::GetInstance()->Unregister(antiShakeDelayTimerId_);
@@ -502,6 +504,7 @@ bool UsbAccessoryManager::compare(const std::string &s1, const std::string &s2)
 int32_t UsbAccessoryManager::GetAccessorySerialNumber(const USBAccessory &access,
     const std::string &bundleName, std::string &serialValue)
 {
+    std::lock_guard<std::mutex> guard(mutexHandleEvent_);
     USB_HILOGD(MODULE_USB_SERVICE, "%{public}s, bundleName: %{public}s, serial: %{private}s",
         __func__, bundleName.c_str(), this->accessory.GetSerialNumber().c_str());
     if (accStatus_.load() != ACC_START) {
