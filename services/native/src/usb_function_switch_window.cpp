@@ -76,6 +76,7 @@ UsbFunctionSwitchWindow::UsbFunctionSwitchWindow() {}
 
 UsbFunctionSwitchWindow::~UsbFunctionSwitchWindow()
 {
+    std::lock_guard<std::mutex> guard(opMutex_);
     if (windowAction_.load() == UsbFunctionSwitchWindowAction::FUNCTION_SWITCH_WINDOW_ACTION_SHOW) {
         (void)UnShowFunctionSwitchWindow();
     }
@@ -390,7 +391,7 @@ bool UsbFunctionSwitchWindow::CheckDialogInstallStatus()
             sleep(RETRY_INTERVAL_SECONDS);
             continue;
         }
-
+        std::lock_guard<std::mutex> guard(opMutex_);
         if (windowAction_.load() == UsbFunctionSwitchWindowAction::FUNCTION_SWITCH_WINDOW_ACTION_SHOW) {
             if (OHOS::system::GetBoolParameter("bootevent.boot.completed", false)) {
                 ShowFunctionSwitchWindow();
