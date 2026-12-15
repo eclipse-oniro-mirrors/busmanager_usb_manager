@@ -84,20 +84,20 @@ int32_t UsbRightExemptDbHelper::QueryExemptRecordCount(uint32_t &count)
     return QueryAndGetCount(rdbPredicates, count);
 }
 
-int32_t UsbRightExemptDbHelper::QueryExemptRecord(int32_t uid, const std::string &bundleName, uint32_t &count)
+int32_t UsbRightExemptDbHelper::QueryExemptRecord(int32_t userId, const std::string &bundleName, uint32_t &count)
 {
     std::lock_guard<std::mutex> guard(databaseMutex_);
-    USB_HILOGI(MODULE_USB_HOST, "QueryExemptRecord: uid=%{public}d app=%{public}s", uid, bundleName.c_str());
+    USB_HILOGI(MODULE_USB_HOST, "QueryExemptRecord: userId=%{public}d app=%{public}s", userId, bundleName.c_str());
     RdbPredicates rdbPredicates(USB_RIGHT_EXEMPT_TABLE_NAME);
     rdbPredicates.BeginWrap()
-        ->EqualTo("uid", std::to_string(uid))
+        ->EqualTo("uid", std::to_string(userId))
         ->And()
         ->EqualTo("bundleName", bundleName)
         ->EndWrap();
     return QueryAndGetCount(rdbPredicates, count);
 }
 
-int32_t UsbRightExemptDbHelper::AddExemptRecord(int32_t uid, const std::string &bundleName)
+int32_t UsbRightExemptDbHelper::AddExemptRecord(int32_t userId, const std::string &bundleName)
 {
     if (rightDatabase_ == nullptr) {
         USB_HILOGE(MODULE_USB_HOST, "rightDatabase_ is null");
@@ -106,7 +106,7 @@ int32_t UsbRightExemptDbHelper::AddExemptRecord(int32_t uid, const std::string &
     std::lock_guard<std::mutex> guard(databaseMutex_);
     ValuesBucket values;
     values.Clear();
-    values.PutInt("uid", uid);
+    values.PutInt("uid", userId);
     values.PutString("bundleName", bundleName);
     int32_t ret = rightDatabase_->BeginTransaction();
     if (ret < USB_RIGHT_OK) {
@@ -125,21 +125,21 @@ int32_t UsbRightExemptDbHelper::AddExemptRecord(int32_t uid, const std::string &
         (void)rightDatabase_->RollBack();
         return ret;
     }
-    USB_HILOGI(MODULE_USB_HOST, "add exempt success: uid=%{public}d app=%{public}s", uid, bundleName.c_str());
+    USB_HILOGI(MODULE_USB_HOST, "add exempt success: userId=%{public}d app=%{public}s", userId, bundleName.c_str());
     return USB_RIGHT_OK;
 }
 
 int32_t UsbRightExemptDbHelper::DeleteExemptRecord(
-    int32_t uid, const std::string &bundleName, uint32_t &changedRows)
+    int32_t userId, const std::string &bundleName, uint32_t &changedRows)
 {
     if (rightDatabase_ == nullptr) {
         USB_HILOGE(MODULE_USB_HOST, "rightDatabase_ is null");
         return USB_RIGHT_RDB_EXECUTE_FAILTURE;
     }
     std::lock_guard<std::mutex> guard(databaseMutex_);
-    USB_HILOGI(MODULE_USB_HOST, "DeleteExemptRecord: uid=%{public}d app=%{public}s", uid, bundleName.c_str());
+    USB_HILOGI(MODULE_USB_HOST, "DeleteExemptRecord: userId=%{public}d app=%{public}s", userId, bundleName.c_str());
     std::string whereClause = {"uid = ? AND bundleName = ?"};
-    std::vector<std::string> whereArgs = {std::to_string(uid), bundleName};
+    std::vector<std::string> whereArgs = {std::to_string(userId), bundleName};
     int32_t ret = rightDatabase_->BeginTransaction();
     if (ret < USB_RIGHT_OK) {
         USB_HILOGE(MODULE_USB_HOST, "BeginTransaction error: %{public}d", ret);
@@ -165,16 +165,16 @@ int32_t UsbRightExemptDbHelper::DeleteExemptRecord(
     return USB_RIGHT_OK;
 }
 
-int32_t UsbRightExemptDbHelper::DeleteUidExemptRecord(int32_t uid, uint32_t &changedRows)
+int32_t UsbRightExemptDbHelper::DeleteUidExemptRecord(int32_t userId, uint32_t &changedRows)
 {
     if (rightDatabase_ == nullptr) {
         USB_HILOGE(MODULE_USB_HOST, "rightDatabase_ is null");
         return USB_RIGHT_RDB_EXECUTE_FAILTURE;
     }
     std::lock_guard<std::mutex> guard(databaseMutex_);
-    USB_HILOGI(MODULE_USB_HOST, "DeleteUidExemptRecord: uid=%{public}d", uid);
+    USB_HILOGI(MODULE_USB_HOST, "DeleteUidExemptRecord: userId=%{public}d", userId);
     std::string whereClause = {"uid = ?"};
-    std::vector<std::string> whereArgs = {std::to_string(uid)};
+    std::vector<std::string> whereArgs = {std::to_string(userId)};
     int32_t ret = rightDatabase_->BeginTransaction();
     if (ret < USB_RIGHT_OK) {
         USB_HILOGE(MODULE_USB_HOST, "BeginTransaction error: %{public}d", ret);
