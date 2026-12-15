@@ -375,7 +375,7 @@ bool SerialManager::CheckDataAndProcessPortId(int32_t fd, const std::vector<std:
         ret = SerialOpen(portId);
         if (ret != UEC_OK) {
             USB_HILOGE(MODULE_USB_SERIAL, "SerialOpen failed");
-            dprintf(fd, "Port %zu: port does not exist\n", portId);
+            dprintf(fd, "Port %d: port does not exist\n", portId);
             return false;
         }
         ret = SerialGetAttribute(portId, attribute);
@@ -416,7 +416,7 @@ void SerialManager::SerialGetAttributeDump(int32_t fd, const std::vector<std::st
             ret = SerialOpen(portId);
             if (ret != UEC_OK) {
                 USB_HILOGE(MODULE_USB_SERIAL, "SerialOpen failed");
-                dprintf(fd, "Port %zu: port does not exist\n", portId);
+                dprintf(fd, "Port %d: port does not exist\n", portId);
                 continue;
             }
             ret = SerialGetAttribute(portId, attribute);

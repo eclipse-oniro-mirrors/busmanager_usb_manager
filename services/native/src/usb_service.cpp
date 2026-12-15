@@ -2030,7 +2030,7 @@ int32_t UsbService::UsbControlTransfer(
         USB_HILOGE(MODULE_USB_HOST, "UsbService::usbHostManager_ is nullptr");
         return UEC_SERVICE_INVALID_VALUE;
     }
-    if (ctrlParams.length <=0 || ctrlParams.length > CONTROL_TRANSFER_MAX_LENGTH || ctrlParams.timeout < 0) {
+    if (ctrlParams.length < 0 || ctrlParams.length > CONTROL_TRANSFER_MAX_LENGTH || ctrlParams.timeout < 0) {
         USB_HILOGE(MODULE_USB_HOST, "UsbService::UsbControlTransfer invalid param");
         return UEC_SERVICE_INVALID_VALUE;
     }

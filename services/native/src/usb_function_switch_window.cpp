@@ -151,6 +151,7 @@ bool UsbFunctionSwitchWindow::PopUpFunctionSwitchWindow()
         return false;
     }
 
+    std::lock_guard<std::mutex> guard(opMutex_);
     if (windowAction_.load() == UsbFunctionSwitchWindowAction::FUNCTION_SWITCH_WINDOW_ACTION_FORBID) {
         USB_HILOGI(MODULE_USB_DEVICE, "forbid: pop up function switch window");
         return false;
@@ -175,6 +176,7 @@ bool UsbFunctionSwitchWindow::PopUpFunctionSwitchWindow()
 bool UsbFunctionSwitchWindow::DismissFunctionSwitchWindow()
 {
     USB_HILOGI(MODULE_USB_DEVICE, "dismiss function switch window");
+    std::lock_guard<std::mutex> guard(opMutex_);
     if (windowAction_.load() == UsbFunctionSwitchWindowAction::FUNCTION_SWITCH_WINDOW_ACTION_FORBID) {
         USB_HILOGI(MODULE_USB_DEVICE, "forbid: dismiss function switch window");
         return false;
@@ -428,6 +430,7 @@ void UsbFunctionSwitchWindow::BootCompletedEventCallback(const char *key, const 
 
 bool UsbFunctionSwitchWindow::ShowWindowIfConnected()
 {
+    std::lock_guard<std::mutex> guard(opMutex_);
     if (windowAction_.load() == UsbFunctionSwitchWindowAction::FUNCTION_SWITCH_WINDOW_ACTION_SHOW) {
         if (!ShowFunctionSwitchWindow()) {
             USB_HILOGE(MODULE_USB_DEVICE, "%{public}s:ShowFunctionSwitchWindow is failed!", __func__);
