@@ -17,39 +17,18 @@ declare_args() {
   usb_manager_feature_usb_right_dialog = ""
 }
 
-ohos_hap("dialog_hap") {
-  hap_profile = "src/main/module.json"
-  deps = [
-    ":usb_right_dialog_js_assets",
-    ":usb_right_dialog_resources",
-  ]
-  publicity_file = "../publicity.xml"
-  certificate_profile = "../signature/am.p7b"
+ohos_app("dialog_hap") {
   hap_name = "usb_right_dialog"
   part_name = "usb_manager"
   subsystem_name = "usb"
   js_build_mode = "release"
   module_install_dir = "app/com.usb.right"
+  publicity_file = "../publicity.xml"
+  certificate_profile = "../signature/am.p7b"
   if (defined(sign_hap_py_path) && usb_manager_feature_usb_right_dialog != "") {
     certificate_profile = usb_manager_feature_usb_right_dialog
     key_alias = "HwUsbRightDialog Release V2"
     private_key_path = "HwUsbRightDialog Release"
     compatible_version = "8"
   }
-}
-
-ohos_app_scope("usb_right_dialog_app_profile") {
-  app_profile = "../AppScope/app.json"
-  sources = [ "../AppScope/resources" ]
-}
-
-ohos_js_assets("usb_right_dialog_js_assets") {
-  ets2abc = true
-  source_dir = "src/main/ets"
-}
-
-ohos_resources("usb_right_dialog_resources") {
-  sources = [ "src/main/resources" ]
-  deps = [ ":usb_right_dialog_app_profile" ]
-  hap_profile = "src/main/module.json"
 }

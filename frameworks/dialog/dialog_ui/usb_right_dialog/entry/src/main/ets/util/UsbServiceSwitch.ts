@@ -95,12 +95,10 @@ class UsbServiceSwitch {
 
   setPortRole(portId: number, powerRole: number, dataRole: number): Promise<void> {
     console.log(TAG + 'setPortRoles portId ' + portId + ' powerRole ' + powerRole + ' dataRole ' + dataRole);
-    usbManagerService.setPortRoles(portId, powerRole, dataRole).then(() => {
+    return usbManagerService.setPortRoles(portId, powerRole, dataRole).then(() => {
       console.log(TAG + 'setPortRoles success: ');
-      return;
     }).catch((err) => {
       console.error(TAG + 'setPortRoles failed: ' + JSON.stringify(err));
-      return;
     });
   }
   getPorts(): Array<usbManagerService.USBPort> {

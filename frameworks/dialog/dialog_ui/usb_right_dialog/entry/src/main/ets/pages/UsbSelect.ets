@@ -137,7 +137,7 @@ struct SimpleContacts {
         this.usbPortList = usbServiceSwitch.getPorts()
         if (data.event === commonEventManager.Support.COMMON_EVENT_USB_PORT_CHANGED) {
           try {
-            let portInfo: Record<string, Object> = JSON.parse(data.data) as Record<string, Object>;
+            let portInfo: Record<string, Object> = JSON.parse(data.data ?? '') as Record<string, Object>;
             let powerRoleRaw: Object | undefined = portInfo['powerRole'];
             if (powerRoleRaw === undefined || powerRoleRaw === null) {
               return;

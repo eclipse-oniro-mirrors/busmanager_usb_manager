@@ -13,6 +13,8 @@
  * limitations under the License.
  */
 
+import UIExtensionContentSession from '@ohos.app.ability.UIExtensionContentSession';
+
 const TAG: string = 'UsbDialog';
 
 function terminateDialog(): void {

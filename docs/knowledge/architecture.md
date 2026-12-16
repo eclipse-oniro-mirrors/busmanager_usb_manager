@@ -44,7 +44,8 @@ package "services/（SA 4201）" {
   [native/src/usb_connection_notifier.cpp / usb_descriptor_parser.cpp / usb_timer_wraper.cpp]
 }
 package "frameworks/（UI 配套）" {
-  [dialog/dialog_ui/usb_right_dialog\ndialog_hap 授权/功能弹窗]
+  [dialog/dialog_ui/usb_right_dialog\nBUILD.gn 定义 dialog_hap（ohos_app，hvigor 工程根）]
+  [dialog/dialog_ui/usb_right_dialog/entry\n授权/功能弹窗模块]
   [ets/taihe usb_taihe ArkTS 组件]
 }
 package "usb_cli 工具（tools/ 目录）"
