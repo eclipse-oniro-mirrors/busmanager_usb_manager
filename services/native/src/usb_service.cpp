@@ -76,6 +76,7 @@ constexpr int32_t BULK_TRANSFER_TYPE = 2;
 constexpr int32_t INTP_TRANSFER_TYPE = 3;
 constexpr uint32_t MEMSIZE_MAX = 512 * 1024 * 1024;
 constexpr uint32_t ARGLIST_SIZE_MIN = 2;
+constexpr uint32_t CONTROL_TRANSFER_MAX_LENGTH = 64 * 1024;
 #endif // USB_MANAGER_FEATURE_HOST
 #if defined(USB_MANAGER_FEATURE_HOST) || defined(USB_MANAGER_FEATURE_DEVICE)
 constexpr int32_t USB_RIGHT_USERID_INVALID = -1;
@@ -470,7 +471,7 @@ bool UsbService::InitUsbd()
     }
     recipient_ = new UsbdDeathRecipient();
     sptr<IRemoteObject> remote = OHOS::HDI::hdi_objcast<HDI::Usb::V1_0::IUsbInterface>(usbd_);
-    if (!remote->AddDeathRecipient(recipient_)) {
+    if (remote == nullptr || !remote->AddDeathRecipient(recipient_)) {
         USB_HILOGE(MODULE_USB_SERVICE, "add DeathRecipient failed");
         return false;
     }
@@ -500,6 +501,7 @@ void UsbService::OnStop()
         return;
     }
     ready_ = false;
+    Memory::MemMgrClient::GetInstance().NotifyProcessStatus(getpid(), 1, 0, USB_SYSTEM_ABILITY_ID);
 #ifdef USB_MANAGER_PASS_THROUGH
 #ifdef USB_MANAGER_FEATURE_HOST
     if (usbHostManager_ == nullptr) {
@@ -528,7 +530,6 @@ void UsbService::OnStop()
     remote->RemoveDeathRecipient(recipient_);
     recipient_.clear();
     usbd_->UnbindUsbdSubscriber(usbdSubscriber_);
-    Memory::MemMgrClient::GetInstance().NotifyProcessStatus(getpid(), 1, 0, USB_SYSTEM_ABILITY_ID);
 #endif // USB_MANAGER_PASS_THROUGH
 }
 // LCOV_EXCL_STOP
@@ -2043,6 +2044,10 @@ int32_t UsbService::UsbControlTransfer(
 {
     if (usbHostManager_ == nullptr) {
         USB_HILOGE(MODULE_USB_HOST, "UsbService::usbHostManager_ is nullptr");
+        return UEC_SERVICE_INVALID_VALUE;
+    }
+    if (ctrlParams.length < 0 || ctrlParams.length > CONTROL_TRANSFER_MAX_LENGTH || ctrlParams.timeout < 0) {
+        USB_HILOGE(MODULE_USB_HOST, "UsbService::UsbControlTransfer invalid param");
         return UEC_SERVICE_INVALID_VALUE;
     }
 
@@ -3813,6 +3818,10 @@ int32_t UsbService::ValidateUsbSerialManagerAndPort(int32_t portId)
 int32_t UsbService::SerialOpen(int32_t portId, const sptr<IRemoteObject> &serialRemote)
 {
     USB_HILOGI(MODULE_USB_SERVICE, "%{public}s: Start", __func__);
+    if (serialRemote == nullptr) {
+        USB_HILOGE(MODULE_USB_SERVICE, "%{public}s: serialRemote is nullptr", __func__);
+        return UEC_SERVICE_INVALID_VALUE;
+    }
     int32_t ret = ValidateUsbSerialManagerAndPort(portId);
     if (ret != UEC_OK) {
         USB_HILOGE(MODULE_USB_SERVICE, "%{public}s: ValidateUsbSerialManagerAndPort failed", __func__);
@@ -3987,6 +3996,7 @@ int32_t UsbService::SerialGetAttribute(int32_t portId, UsbSerialAttr& attributeI
     if (ret != UEC_OK) {
         USB_HILOGE(MODULE_USB_SERVICE, "%{public}s: SerialGetAttribute failed", __func__);
         ReportUsbSerialOperationFaultSysEvent(portId, "SerialGetAttribute", ret, "SerialGetAttribute failed");
+        return ret;
     }
     SerialAttributeChange(attributeInfo, serialAttr);
     return ret;

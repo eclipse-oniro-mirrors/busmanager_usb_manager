@@ -76,7 +76,8 @@ UsbFunctionSwitchWindow::UsbFunctionSwitchWindow() {}
 
 UsbFunctionSwitchWindow::~UsbFunctionSwitchWindow()
 {
-    if (windowAction_ == UsbFunctionSwitchWindowAction::FUNCTION_SWITCH_WINDOW_ACTION_SHOW) {
+    std::lock_guard<std::mutex> guard(opMutex_);
+    if (windowAction_.load() == UsbFunctionSwitchWindowAction::FUNCTION_SWITCH_WINDOW_ACTION_SHOW) {
         (void)UnShowFunctionSwitchWindow();
     }
 }
@@ -96,8 +97,9 @@ void UsbFunctionSwitchWindow::SubscribeCommonEvent()
 
 int32_t UsbFunctionSwitchWindow::Init()
 {
-    USB_HILOGI(MODULE_USB_DEVICE, "init: window action=%{public}d,%{public}d", windowAction_, isDialogInstalled_);
-    if (isDialogInstalled_) {
+    USB_HILOGI(MODULE_USB_DEVICE, "init: window action=%{public}d,%{public}d", windowAction_.load(),
+        isDialogInstalled_.load());
+    if (isDialogInstalled_.load()) {
         return UEC_OK;
     }
 
@@ -121,7 +123,7 @@ int32_t UsbFunctionSwitchWindow::Init()
         if (!checkRet) {
             SubscribeCommonEvent();
         }
-        return isDialogInstalled_ ? UEC_OK : ret;
+        return isDialogInstalled_.load() ? UEC_OK : ret;
     }
     checkDialogTimerId_ = checkDialogTimer_.Register(task, DELAY_CHECK_DIALOG, true);
     return UEC_OK;
@@ -151,11 +153,11 @@ bool UsbFunctionSwitchWindow::PopUpFunctionSwitchWindow()
     }
 
     std::lock_guard<std::mutex> guard(opMutex_);
-    if (windowAction_ == UsbFunctionSwitchWindowAction::FUNCTION_SWITCH_WINDOW_ACTION_FORBID) {
+    if (windowAction_.load() == UsbFunctionSwitchWindowAction::FUNCTION_SWITCH_WINDOW_ACTION_FORBID) {
         USB_HILOGI(MODULE_USB_DEVICE, "forbid: pop up function switch window");
         return false;
     }
-    windowAction_ = UsbFunctionSwitchWindowAction::FUNCTION_SWITCH_WINDOW_ACTION_SHOW;
+    windowAction_.store(UsbFunctionSwitchWindowAction::FUNCTION_SWITCH_WINDOW_ACTION_SHOW);
  
     isPromptEnabled = OHOS::system::GetBoolParameter("bootevent.boot.completed", false);
     if (!isPromptEnabled) {
@@ -176,11 +178,11 @@ bool UsbFunctionSwitchWindow::DismissFunctionSwitchWindow()
 {
     USB_HILOGI(MODULE_USB_DEVICE, "dismiss function switch window");
     std::lock_guard<std::mutex> guard(opMutex_);
-    if (windowAction_ == UsbFunctionSwitchWindowAction::FUNCTION_SWITCH_WINDOW_ACTION_FORBID) {
+    if (windowAction_.load() == UsbFunctionSwitchWindowAction::FUNCTION_SWITCH_WINDOW_ACTION_FORBID) {
         USB_HILOGI(MODULE_USB_DEVICE, "forbid: dismiss function switch window");
         return false;
     }
-    windowAction_ = UsbFunctionSwitchWindowAction::FUNCTION_SWITCH_WINDOW_ACTION_DISMISS;
+    windowAction_.store(UsbFunctionSwitchWindowAction::FUNCTION_SWITCH_WINDOW_ACTION_DISMISS);
     return UnShowFunctionSwitchWindow();
 }
 
@@ -312,13 +314,19 @@ void UsbFunctionSwitchWindow::UsbFuncAbilityConn::ReopenDialog()
 
 bool UsbFunctionSwitchWindow::ShowFunctionSwitchWindow()
 {
-    USB_HILOGI(MODULE_USB_DEVICE, "show function switch window right now, installed: %{public}d", isDialogInstalled_);
-    if (!isDialogInstalled_) {
+    USB_HILOGI(MODULE_USB_DEVICE, "show function switch window right now, installed: %{public}d",
+        isDialogInstalled_.load());
+    if (!isDialogInstalled_.load()) {
         return false;
     }
 
     if (usbFuncAbilityConn == nullptr) {
-        usbFuncAbilityConn = sptr<UsbFuncAbilityConn>(new (std::nothrow) UsbFuncAbilityConn());
+        sptr<UsbFuncAbilityConn> sPtr = sptr<UsbFuncAbilityConn>(new (std::nothrow) UsbFuncAbilityConn());
+        if (sPtr == nullptr) {
+            USB_HILOGE(MODULE_USB_DEVICE, "alloc UsbFuncAbilityConn failed");
+            return false;
+        }
+        usbFuncAbilityConn = sPtr;
     }
     usbFuncAbilityConn->ReopenDialog();
 
@@ -373,16 +381,18 @@ bool UsbFunctionSwitchWindow::CheckDialogInstallStatus()
     AppExecFwk::BundleMgrClient bmc;
     int32_t retryTimes = 0;
     while (retryTimes < MAX_RETRY_TIMES) {
-        isDialogInstalled_ = bmc.GetBundleInfo(functionSwitchBundleName_,
+        bool installed = bmc.GetBundleInfo(functionSwitchBundleName_,
             AppExecFwk::BundleFlag::GET_BUNDLE_DEFAULT, info, AppExecFwk::Constants::ALL_USERID);
-        USB_HILOGI(MODULE_USB_DEVICE, "check dialog, times=%{public}d,res=%{public}d", retryTimes, isDialogInstalled_);
-        if (!isDialogInstalled_) {
+        isDialogInstalled_.store(installed);
+        USB_HILOGI(MODULE_USB_DEVICE, "check dialog, times=%{public}d,res=%{public}d", retryTimes,
+            isDialogInstalled_.load());
+        if (!isDialogInstalled_.load()) {
             retryTimes++;
             sleep(RETRY_INTERVAL_SECONDS);
             continue;
         }
-
-        if (windowAction_ == UsbFunctionSwitchWindowAction::FUNCTION_SWITCH_WINDOW_ACTION_SHOW) {
+        std::lock_guard<std::mutex> guard(opMutex_);
+        if (windowAction_.load() == UsbFunctionSwitchWindowAction::FUNCTION_SWITCH_WINDOW_ACTION_SHOW) {
             if (OHOS::system::GetBoolParameter("bootevent.boot.completed", false)) {
                 ShowFunctionSwitchWindow();
             }
@@ -422,7 +432,7 @@ void UsbFunctionSwitchWindow::BootCompletedEventCallback(const char *key, const 
 bool UsbFunctionSwitchWindow::ShowWindowIfConnected()
 {
     std::lock_guard<std::mutex> guard(opMutex_);
-    if (windowAction_ == UsbFunctionSwitchWindowAction::FUNCTION_SWITCH_WINDOW_ACTION_SHOW) {
+    if (windowAction_.load() == UsbFunctionSwitchWindowAction::FUNCTION_SWITCH_WINDOW_ACTION_SHOW) {
         if (!ShowFunctionSwitchWindow()) {
             USB_HILOGE(MODULE_USB_DEVICE, "%{public}s:ShowFunctionSwitchWindow is failed!", __func__);
             return false;

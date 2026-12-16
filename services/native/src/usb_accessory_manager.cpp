@@ -148,7 +148,7 @@ void UsbAccessoryManager::GetAccessoryList(const std::string &bundleName,
     std::vector<USBAccessory> &accessoryList)
 {
     std::lock_guard<std::mutex> guard(mutexHandleEvent_);
-    if (accStatus_ == ACC_START) {
+    if (accStatus_.load() == ACC_START) {
         USBAccessory access = this->accessory;
         access.SetSerialNumber(bundleName + this->accessory.GetSerialNumber());
         accessoryList.push_back(access);
@@ -174,8 +174,7 @@ int32_t UsbAccessoryManager::OpenAccessory(int32_t &fd)
     ret = usbdImpl_->OpenAccessory(fd);
 #endif // USB_MANAGER_V2_0
     if (ret == UEC_OK) {
-        std::lock_guard<std::mutex> guard(accFdMutex_);
-        accFd_ = fd;
+        accFd_.store(fd);
         return ret;
     } else if (ret == ACCESSORY_IS_BUSY) {
         return UEC_SERVICE_ACCESSORY_REOPEN;
@@ -187,10 +186,7 @@ int32_t UsbAccessoryManager::CloseAccessory(int32_t fd)
 {
     int32_t ret = UEC_INTERFACE_INVALID_VALUE;
     int32_t localAccFd = 0;
-    {
-        std::lock_guard<std::mutex> guard(accFdMutex_);
-        localAccFd = accFd_;
-    }
+    localAccFd = accFd_.load();
 #ifdef USB_MANAGER_V2_0
     if (usbDeviceInterface_ == nullptr) {
         USB_HILOGE(MODULE_USB_SERVICE, "UsbAccessoryManager usbDeviceInterface_ is nullptr.");
@@ -211,11 +207,8 @@ int32_t UsbAccessoryManager::CloseAccessory(int32_t fd)
         USB_HILOGE(MODULE_USB_SERVICE, "%{public}s, close ret: %{public}d, fd: %{public}d.", __func__, ret, fd);
         return ret;
     }
-    {
-        std::lock_guard<std::mutex> guard(accFdMutex_);
-        if (localAccFd == accFd_) {
-            accFd_ = 0;
-        }
+    if (localAccFd == accFd_.load()) {
+        accFd_.store(0);
     }
     return ret;
 }
@@ -223,8 +216,8 @@ int32_t UsbAccessoryManager::CloseAccessory(int32_t fd)
 int32_t UsbAccessoryManager::ProcessAccessoryStart(int32_t curFunc, int32_t curAccStatus)
 {
     uint32_t curFuncUint = static_cast<uint32_t>(curFunc);
-    if ((curFuncUint & FUN_ACCESSORY) != 0 && accStatus_ != ACC_START) {
-        this->accStatus_ = ACC_START;
+    if ((curFuncUint & FUN_ACCESSORY) != 0 && accStatus_.load() != ACC_START) {
+        this->accStatus_.store(ACC_START);
         std::vector<std::string> accessorys;
         GetAccessoryInfo(accessorys);
         this->accessory.SetAccessory(accessorys);
@@ -246,17 +239,18 @@ int32_t UsbAccessoryManager::ProcessAccessoryStart(int32_t curFunc, int32_t curA
                 curFuncUint, curAccStatus, ret);
             return ret;
         }
-        lastDeviceFunc_ = static_cast<int32_t>(curFuncUint);
+        lastDeviceFunc_.store(static_cast<int32_t>(curFuncUint));
         auto task = [&]() {
-            this->accStatus_ = ACC_STOP;
-            int32_t ret = SetCurrentFunctions(this->lastDeviceFunc_);
+            this->accStatus_.store(ACC_STOP);
+            int32_t ret = SetCurrentFunctions(this->lastDeviceFunc_.load());
             if (ret != UEC_OK) {
-                USB_HILOGW(MODULE_USB_SERVICE, "set old func: %{public}d ret: %{public}d", this->lastDeviceFunc_, ret);
+                USB_HILOGW(MODULE_USB_SERVICE, "set old func: %{public}d ret: %{public}d",
+                    this->lastDeviceFunc_.load(), ret);
             }
             return;
         };
         accDelayTimerId_ = UsbTimerWrapper::GetInstance()->Register(task, DELAY_ACC_INTERVAL, true);
-        this->accStatus_ = ACC_CONFIGURING;
+        this->accStatus_.store(ACC_CONFIGURING);
     } else {
         USB_HILOGD(MODULE_USB_SERVICE, "curFunc %{public}u curAccStatus:%{public}d not necessary",
             curFuncUint, curAccStatus);
@@ -267,14 +261,14 @@ int32_t UsbAccessoryManager::ProcessAccessoryStart(int32_t curFunc, int32_t curA
 int32_t UsbAccessoryManager::ProcessAccessoryStop(int32_t curFunc, int32_t curAccStatus)
 {
     uint32_t curFuncUint = static_cast<uint32_t>(curFunc);
-    if ((curFuncUint & FUN_ACCESSORY) != 0 && accStatus_ == ACC_START) {
-        accStatus_ = ACC_STOP;
-        int32_t ret = SetCurrentFunctions(lastDeviceFunc_);
+    if ((curFuncUint & FUN_ACCESSORY) != 0 && accStatus_.load() == ACC_START) {
+        accStatus_.store(ACC_STOP);
+        int32_t ret = SetCurrentFunctions(lastDeviceFunc_.load());
         if (ret != UEC_OK) {
             USB_HILOGW(MODULE_USB_SERVICE, "setFunc %{public}d curAccStatus:%{public}d, set func ret: %{public}d",
-                lastDeviceFunc_, curAccStatus, ret);
+                lastDeviceFunc_.load(), curAccStatus, ret);
         }
-        curDeviceFunc_ = lastDeviceFunc_;
+        curDeviceFunc_.store(lastDeviceFunc_.load());
         Want want;
         want.SetAction(CommonEventSupport::COMMON_EVENT_USB_ACCESSORY_DETACHED);
         CommonEventData data(want);
@@ -292,7 +286,7 @@ int32_t UsbAccessoryManager::ProcessAccessoryStop(int32_t curFunc, int32_t curAc
 
 int32_t UsbAccessoryManager::ProcessAccessorySend()
 {
-    this->accStatus_ = ACC_SEND;
+    this->accStatus_.store(ACC_SEND);
     std::vector<std::string> accessorys;
     GetAccessoryInfo(accessorys);
     this->accessory.SetAccessory(accessorys);
@@ -348,13 +342,13 @@ void UsbAccessoryManager::HandleEvent(int32_t status, bool delayProcess)
     }
 #endif // USB_MANAGER_V2_0
     std::lock_guard<std::mutex> guard(mutexHandleEvent_);
-    eventStatus_ = status;
+    eventStatus_.store(status);
     if (delayProcess) {
         UsbTimerWrapper::GetInstance()->Unregister(antiShakeDelayTimerId_);
     }
     if ((status == ACT_UPDEVICE || status == ACT_DOWNDEVICE) && delayProcess) {
         auto task = [&]() {
-            this->HandleEvent(this->eventStatus_, false);
+            this->HandleEvent(this->eventStatus_.load(), false);
             return;
         };
         antiShakeDelayTimerId_ = UsbTimerWrapper::GetInstance()->Register(task, ANTI_SHAKE_INTERVAL, true);
@@ -363,7 +357,7 @@ void UsbAccessoryManager::HandleEvent(int32_t status, bool delayProcess)
     int32_t curAccStatus = ACC_NONE;
     switch (status) {
         case ACT_UPDEVICE: {
-            if (accStatus_ == ACC_CONFIGURING) {
+            if (accStatus_.load() == ACC_CONFIGURING) {
                 curAccStatus = ACC_START;
             }
             break;
@@ -398,14 +392,14 @@ void UsbAccessoryManager::ProcessHandle(int32_t curAccStatus)
             USB_HILOGE(MODULE_USB_SERVICE, "GetCurrentFunctions ret: %{public}d", ret);
             return;
         }
-        this->curDeviceFunc_ = curFunc;
+        this->curDeviceFunc_.store(curFunc);
         ret = ProcessAccessoryStart(curFunc, curAccStatus);
         if (ret != UEC_OK) {
             USB_HILOGE(MODULE_USB_SERVICE, "ProcessAccessoryStart ret: %{public}d", ret);
             return;
         }
-    } else if (curAccStatus == ACC_STOP && accStatus_ != ACC_CONFIGURING) {
-        ret = ProcessAccessoryStop(curDeviceFunc_, curAccStatus);
+    } else if (curAccStatus == ACC_STOP && accStatus_.load() != ACC_CONFIGURING) {
+        ret = ProcessAccessoryStop(curDeviceFunc_.load(), curAccStatus);
         if (ret != UEC_OK) {
             USB_HILOGE(MODULE_USB_SERVICE, "ProcessAccessoryStop ret: %{public}d", ret);
             return;
@@ -510,11 +504,11 @@ bool UsbAccessoryManager::compare(const std::string &s1, const std::string &s2)
 int32_t UsbAccessoryManager::GetAccessorySerialNumber(const USBAccessory &access,
     const std::string &bundleName, std::string &serialValue)
 {
-    USB_HILOGD(MODULE_USB_SERVICE, "%{public}s, bundleName: %{public}s, serial: %{public}s",
-        __func__, bundleName.c_str(), this->accessory.GetSerialNumber().c_str());
     std::lock_guard<std::mutex> guard(mutexHandleEvent_);
-    if (accStatus_ != ACC_START) {
-        USB_HILOGE(MODULE_USB_SERVICE, "invalid status %{public}d", accStatus_);
+    USB_HILOGD(MODULE_USB_SERVICE, "%{public}s, bundleName: %{public}s, serial: %{private}s",
+        __func__, bundleName.c_str(), this->accessory.GetSerialNumber().c_str());
+    if (accStatus_.load() != ACC_START) {
+        USB_HILOGE(MODULE_USB_SERVICE, "invalid status %{public}d", accStatus_.load());
         return UEC_SERVICE_ACCESSORY_NOT_MATCH;
     } else if (compare(this->accessory.GetManufacturer(), access.GetManufacturer()) &&
         (compare(this->accessory.GetProduct(), access.GetProduct())) &&

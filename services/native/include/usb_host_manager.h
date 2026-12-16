@@ -246,7 +246,7 @@ private:
 #endif // USB_MANAGER_PASS_THROUGH
     MAP_STR_DEVICE devices_;
     SystemAbility *systemAbility_;
-    bool isPermTypePolicy_ = false;
+    std::atomic<bool> isPermTypePolicy_ {false};
     std::atomic<bool> isDynamicControlEnabled_{false};
     std::shared_mutex deviceControlEventSinkMutex_;
     std::function<void(const UsbDevice &device, bool attached)> deviceControlEventSink_ = nullptr;
@@ -254,6 +254,7 @@ private:
     std::shared_mutex devicesMutex_;
     std::shared_ptr<UsbRightManager> usbRightManager_;
     std::shared_ptr<SERIAL::SerialManager> usbSerialManager_ = nullptr;
+    std::mutex serialManagerMutex_;
     std::vector<HDI::Usb::V1_0::UsbDev> serialDevices_;
     std::mutex hdiCbMutex_;
     std::mutex transferMutex_;
