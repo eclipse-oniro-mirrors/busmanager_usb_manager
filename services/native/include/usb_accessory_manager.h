@@ -15,6 +15,7 @@
 
 #ifndef USB_ACCESSORY_MANAGER_H
 #define USB_ACCESSORY_MANAGER_H
+#include <atomic>
 #include <map>
 #include <string>
 #include <vector>
@@ -69,17 +70,17 @@ private:
     std::string SerialValueHash(const std::string &serialValue);
     bool compare(const std::string &s1, const std::string &s2);
     USBAccessory accessory;
-    int32_t accStatus_ {ACC_NONE};
-    int32_t eventStatus_ = 0;
-    int32_t curDeviceFunc_ = {UsbSrvSupport::FUNCTION_NONE};
-    int32_t lastDeviceFunc_ = {UsbSrvSupport::FUNCTION_NONE};
-    int32_t accFd_ = {0};
+    std::string originalSerialNumber_;
+    std::atomic<int32_t> accStatus_ {ACC_NONE};
+    std::atomic<int32_t> eventStatus_ {0};
+    std::atomic<int32_t> curDeviceFunc_ {UsbSrvSupport::FUNCTION_NONE};
+    std::atomic<int32_t> lastDeviceFunc_ {UsbSrvSupport::FUNCTION_NONE};
+    std::atomic<int32_t> accFd_ {0};
     uint32_t accDelayTimerId_ {UINT32_MAX};
     uint32_t antiShakeDelayTimerId_ {UINT32_MAX};
     sptr<HDI::Usb::V1_2::IUsbInterface> usbdImpl_ = nullptr;
     std::map<char, int> base64Map_;
     std::mutex mutexHandleEvent_;
-    std::mutex accFdMutex_;
 #ifdef USB_MANAGER_V2_0
     sptr<HDI::Usb::V2_0::IUsbDeviceInterface> usbDeviceInterface_ = nullptr;
 #endif // USB_MANAGER_V2_0

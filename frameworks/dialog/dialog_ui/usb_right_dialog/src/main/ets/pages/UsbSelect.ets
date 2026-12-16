@@ -26,6 +26,7 @@ let USBSERVICESWITCH_ID_XFER_FILE: number = 8;
 let USBSERVICESWITCH_ID_XFER_PIC: number = 16;
 let USBSERVICESWITCH_ID_REVERSE_CHARGE: number = 1 << 30;
 let DEBOUNCE_TIME: number = 500;
+const TAG: string = 'usbfunctionswitchwindow_UsbSelect';
 export const USB_DIALOG_OPEN = 'true';
 export const USB_DIALOG_CLOSE = 'false';
 
@@ -58,9 +59,14 @@ struct SimpleContacts {
   private curFunc: number = USBSERVICESWITCH_ID_CHARGE_ONLY;
   @State index: number = USBSERVICESWITCH_ID_CHARGE_ONLY;
   private contacts: Array<Contact> = []
+  private mCommonEventSubscriber: commonEventManager.CommonEventSubscriber | null = null;
   private timeout: number | undefined = 0;
   private setPortRoleTimeout: number | undefined = 0;
   private usbPortList: Array<usbManagerService.USBPort> = [];
+
+  private terminateSelfTimer: number = -1;
+  private disableDialogTimer: number = -1;
+  private curPowerRole: number = usbManagerService.PowerRoleType.NONE;
 
   onPageHide() {
     console.info('IndexComponent onPageHide');
@@ -76,8 +82,7 @@ struct SimpleContacts {
                 usbManagerService.PortModeType.UFP);
         }
     }
-    let context = getContext(this) as common.ServiceExtensionContext;
-    context?.terminateSelf();
+    this.terminateSelf();
   }
 
   async aboutToAppear() {
@@ -110,7 +115,8 @@ struct SimpleContacts {
     const eventsToSubscribe = [
       commonEventManager.Support.COMMON_EVENT_USB_STATE,
       commonEventManager.Support.COMMON_EVENT_USB_DEVICE_ATTACHED,
-      commonEventManager.Support.COMMON_EVENT_USB_DEVICE_DETACHED
+      commonEventManager.Support.COMMON_EVENT_USB_DEVICE_DETACHED,
+      commonEventManager.Support.COMMON_EVENT_USB_PORT_CHANGED
     ];
 
     commonEventManager.createSubscriber({ events: eventsToSubscribe }, (err, subscriber) => {
@@ -119,14 +125,39 @@ struct SimpleContacts {
         return;
       }
 
-      commonEventManager.subscribe(subscriber, (err, data) => {
+      this.mCommonEventSubscriber = subscriber;
+      commonEventManager.subscribe(this.mCommonEventSubscriber, (err, data) => {
         if (err) {
           console.error('subscribe failed');
+          this.mCommonEventSubscriber = null;
           return;
         }
 
         console.info('common event received');
         this.usbPortList = usbServiceSwitch.getPorts()
+        if (data.event === commonEventManager.Support.COMMON_EVENT_USB_PORT_CHANGED) {
+          try {
+            let portInfo: Record<string, Object> = JSON.parse(data.data) as Record<string, Object>;
+            let powerRoleRaw: Object | undefined = portInfo['powerRole'];
+            if (powerRoleRaw === undefined || powerRoleRaw === null) {
+              return;
+            }
+            let powerRole: number = Number(powerRoleRaw);
+            if (Number.isNaN(powerRole)) {
+              return;
+            }
+            if ((this.index === USBSERVICESWITCH_ID_CHARGE_ONLY ||
+                this.index === USBSERVICESWITCH_ID_REVERSE_CHARGE) &&
+                powerRole !== this.curPowerRole) {
+              console.info('powerRole changed from ' + this.curPowerRole + ' to ' + powerRole);
+              this.curPowerRole = powerRole;
+              this.submitTerminateSelfTask(true);
+            }
+          } catch (err) {
+            console.error(TAG, 'parse usb port changed data failed: ' + err);
+          }
+          return;
+        }
         if (data.event === commonEventManager.Support.COMMON_EVENT_USB_STATE) {
           if (data.parameters?.connected === false && !this.ignoreDetachEvent) {
             if (this.isSetFuncHere) {
@@ -174,8 +205,58 @@ struct SimpleContacts {
     });
   }
 
+  private terminateSelf() {
+    this.uiLog('terminateSelf--------------')
+    try {
+      if (this.terminateSelfTimer >= 0) {
+        clearTimeout(this.terminateSelfTimer);
+        this.terminateSelfTimer = -1;
+      }
+      if (this.disableDialogTimer >= 0) {
+        clearInterval(this.disableDialogTimer);
+        this.disableDialogTimer = -1;
+      }
+      if (this.mCommonEventSubscriber !== null) {
+        commonEventManager.unsubscribe(this.mCommonEventSubscriber);
+        this.mCommonEventSubscriber = null;
+      }
+      let context = getContext(this) as common.ServiceExtensionContext;
+      if (context === undefined || context === null) {
+        console.error(`${TAG} terminateSelf failed, context invalid`);
+        return;
+      }
+      context.terminateSelf();
+      console.info(`${TAG} terminateSelf done, context valid`);
+    } catch (e) {
+      console.error(TAG, e);
+    }
+  }
+
+
+  private uiLog(txt: string) {
+    console.log(TAG, txt);
+  }
+
+  private submitTerminateSelfTask(connected: boolean) {
+    if (this.terminateSelfTimer >= 0) {
+      clearTimeout(this.terminateSelfTimer);
+      this.uiLog('cancel timer: ' + this.terminateSelfTimer)
+      this.terminateSelfTimer = -1;
+    }
+    if (connected) {
+      return;
+    }
+    this.terminateSelfTimer = setTimeout(() => {
+      this.terminateSelf();
+    }, 3000)
+    this.uiLog('submit timer: ' + this.terminateSelfTimer)
+  }
+
   private initSelectedOption() {
     this.usbPortList = usbServiceSwitch.getPorts()
+    if (this.usbPortList?.length > 0) {
+      this.curPowerRole = this.usbPortList[0].status.currentPowerRole;
+    }
     this.curFunc = usbServiceSwitch.getCurrentFunctions();
     if (this.usbPortList?.length > 0 &&
           this.usbPortList[0].status.currentPowerRole == usbManagerService.PortModeType.UFP) {

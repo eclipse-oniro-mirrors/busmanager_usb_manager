@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022 Huawei Device Co., Ltd.
+ * Copyright (c) 2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -17,9 +17,10 @@
 #include "accesstoken_kit.h"
 #include "nativetoken_kit.h"
 #include "token_setproc.h"
-#include "usb_errors.h"
 #include "usbmgrdatashareinsert_fuzzer.h"
+#include "usb_errors.h"
 #include "usb_settings_datashare.h"
+#include "v1_2/usb_types.h"
 
 namespace OHOS {
 namespace USB {
@@ -40,7 +41,8 @@ namespace USB {
         std::string status {"false"};
         OHOS::Uri uri(
             "datashare:///com.ohos.settingsdata/entry/settingsdata/SETTINGSDATA?Proxy=true&key=USBTEST_FUZZ_STATUS");
-        datashareHelper->Query(uri, "USBTEST_FUZZ_STATUS", status)
+        datashareHelper->Insert(uri, "USBTEST_FUZZ_STATUS", status);
+        return true;
     }
 } // USB
 } // OHOS
@@ -48,9 +50,6 @@ namespace USB {
 /* Fuzzer entry point */
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
 {
-    if (size < OHOS::THRESHOLD) {
-        return 0;
-    }
     /* Run your code on data */
     OHOS::USB::UsbMgrDataShareInsertFuzzTest(data, size);
     return 0;

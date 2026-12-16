@@ -16,6 +16,7 @@
 #ifndef USB_FUNCTION_SWITCH_WINDOW_H
 #define USB_FUNCTION_SWITCH_WINDOW_H
 
+#include <atomic>
 #include <mutex>
 
 #include "ability_connect_callback_stub.h"
@@ -83,12 +84,12 @@ private:
     static std::shared_ptr<UsbFunctionSwitchWindow> instance_;
     static int32_t GetSupportedFunctions();
     sptr<UsbFuncAbilityConn> usbFuncAbilityConn = nullptr;
-    int32_t windowAction_ = UsbFunctionSwitchWindowAction::FUNCTION_SWITCH_WINDOW_ACTION_DEFAULT;
+    std::atomic<int32_t> windowAction_ {UsbFunctionSwitchWindowAction::FUNCTION_SWITCH_WINDOW_ACTION_DEFAULT};
     static std::mutex insMutex_;
     std::mutex opMutex_;
     const std::string functionSwitchBundleName_ = "com.usb.right";
     const std::string functionSwitchExtAbility_ = "UsbFunctionSwitchExtAbility";
-    bool isDialogInstalled_ = false;
+    std::atomic<bool> isDialogInstalled_ {false};
     Utils::Timer checkDialogTimer_ {"checkDialogTimer"};
     uint32_t checkDialogTimerId_ {UINT32_MAX};
 };

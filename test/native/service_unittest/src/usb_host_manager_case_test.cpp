@@ -268,6 +268,73 @@ public:
     int32_t interfaceFailCount = 0;
 };
 
+UsbDevice *CreateServiceTestDevice(uint8_t busNum, uint8_t devAddr, int32_t deviceClass = 0x08)
+{
+    auto device = new (std::nothrow) UsbDevice();
+    if (device == nullptr) {
+        return nullptr;
+    }
+    device->SetBusNum(busNum);
+    device->SetDevAddr(devAddr);
+    device->SetVendorId(0x1234);
+    device->SetProductId(0x5678);
+    device->SetClass(deviceClass);
+    device->SetSubclass(0x01);
+    device->SetProtocol(0x00);
+    device->SetProductName("ServiceTestDevice");
+    device->SetManufacturerName("ServiceTestManufacturer");
+    device->SetmSerial("SERVICE-SN");
+    device->SetVersion("1.0.0");
+    device->SetAuthorizeStatus(ENABLED);
+    return device;
+}
+
+UsbDevice *CreateCompositeTestDevice(uint8_t busNum, uint8_t devAddr, bool interfaceEnabled)
+{
+    UsbDevice *device = CreateServiceTestDevice(busNum, devAddr);
+    if (device == nullptr) {
+        return nullptr;
+    }
+    UsbInterface interface;
+    interface.SetId(0);
+    interface.SetClass(0x08);
+    interface.SetSubClass(0x06);
+    interface.SetProtocol(0x50);
+    interface.SetAlternateSetting(0);
+    interface.SetAuthorizeStatus(interfaceEnabled);
+    USBConfig config;
+    config.SetId(1);
+    config.SetInterfaces({interface});
+    device->SetConfigs({config});
+    return device;
+}
+
+class TestUsbHostManager : public UsbHostManager {
+public:
+    explicit TestUsbHostManager(SystemAbility *systemAbility) : UsbHostManager(systemAbility) {}
+    ~TestUsbHostManager() override = default;
+    int32_t edmEnabledOverride_ = 0;
+    bool IsEdmEnabled() override
+    {
+        if (edmEnabledOverride_ >= 0) {
+            return edmEnabledOverride_ == 1;
+        }
+        return UsbHostManager::IsEdmEnabled();
+    }
+};
+
+class TestUsbService : public UsbService {
+public:
+    int32_t callerValidOverride_ = 1;
+    bool IsCallerValid() override
+    {
+        if (callerValidOverride_ >= 0) {
+            return callerValidOverride_ == 1;
+        }
+        return UsbService::IsCallerValid();
+    }
+};
+
 class MockDeviceControlRemote : public IPCObjectStub {
 public:
     MockDeviceControlRemote() : IPCObjectStub(u"MockDeviceControlRemote") {}
@@ -347,46 +414,6 @@ public:
     int32_t authorizeRet = UEC_OK;
 };
 
-UsbDevice *CreateServiceTestDevice(uint8_t busNum, uint8_t devAddr, int32_t deviceClass = 0x08)
-{
-    auto device = new (std::nothrow) UsbDevice();
-    if (device == nullptr) {
-        return nullptr;
-    }
-    device->SetBusNum(busNum);
-    device->SetDevAddr(devAddr);
-    device->SetVendorId(0x1234);
-    device->SetProductId(0x5678);
-    device->SetClass(deviceClass);
-    device->SetSubclass(0x01);
-    device->SetProtocol(0x00);
-    device->SetProductName("ServiceTestDevice");
-    device->SetManufacturerName("ServiceTestManufacturer");
-    device->SetmSerial("SERVICE-SN");
-    device->SetVersion("1.0.0");
-    device->SetAuthorizeStatus(ENABLED);
-    return device;
-}
-
-UsbDevice *CreateCompositeTestDevice(uint8_t busNum, uint8_t devAddr, bool interfaceEnabled)
-{
-    UsbDevice *device = CreateServiceTestDevice(busNum, devAddr);
-    if (device == nullptr) {
-        return nullptr;
-    }
-    UsbInterface interface;
-    interface.SetId(0);
-    interface.SetClass(0x08);
-    interface.SetSubClass(0x06);
-    interface.SetProtocol(0x50);
-    interface.SetAlternateSetting(0);
-    interface.SetAuthorizeStatus(interfaceEnabled);
-    USBConfig config;
-    config.SetId(1);
-    config.SetInterfaces({interface});
-    device->SetConfigs({config});
-    return device;
-}
 UsbDevice *CreateMultiInterfaceTestDevice(uint8_t busNum, uint8_t devAddr, int32_t deviceClass = 0x08)
 {
     UsbDevice *device = CreateServiceTestDevice(busNum, devAddr, deviceClass);
@@ -414,7 +441,6 @@ UsbDevice *CreateMultiInterfaceTestDevice(uint8_t busNum, uint8_t devAddr, int32
     return device;
 }
 
-
 int32_t CallUsbDeviceAuthorize(UsbService &service, uint8_t busNum, uint8_t devAddr, bool authorized)
 {
     int32_t funcResult = UEC_OK;
@@ -434,10 +460,10 @@ class UsbDynamicControlServiceTest : public testing::Test {
 public:
     void SetUp() override
     {
-        UsbHostManager::SetEdmEnabledForTest(0);
-        UsbService::SetCallerValidForTest(1);
-        service_ = new (std::nothrow) UsbService();
+        service_ = new TestUsbService();
         ASSERT_NE(service_, nullptr);
+        testHostManager_ = std::make_shared<TestUsbHostManager>(nullptr);
+        service_->usbHostManager_ = testHostManager_;
         mock_ = new (std::nothrow) MockUsbDeviceInterface();
         ASSERT_NE(mock_, nullptr);
         service_->usbHostManager_->usbDeviceInterface_ = mock_;
@@ -453,12 +479,11 @@ public:
     void TearDown() override
     {
         service_ = nullptr;
-        UsbService::SetCallerValidForTest(-1);
-        UsbHostManager::SetEdmEnabledForTest(-1);
     }
 
-    sptr<UsbService> service_;
+    sptr<TestUsbService> service_;
     sptr<MockUsbDeviceInterface> mock_;
+    std::shared_ptr<TestUsbHostManager> testHostManager_;
 #ifdef USB_MANAGER_PASS_THROUGH
     sptr<MockHdiRemote> hdiRemote_;
 #endif
@@ -885,7 +910,6 @@ HWTEST_F(UsbDynamicControlTest, UsbDynamicControl_InterfaceBottomLayerError, Tes
     EXPECT_FALSE(mock->interfaceCalls[0].authorized);
 }
 
-
 /**
  * @tc.name: UsbDynamicControlService_QueryAndPermission
  * @tc.desc: GetAllDevices permission/host-null/success paths and active device query
@@ -895,10 +919,10 @@ HWTEST_F(UsbDynamicControlServiceTest, UsbDynamicControlService_QueryAndPermissi
 {
     USB_HILOGI(MODULE_USB_SERVICE, "UsbDynamicControlService_QueryAndPermission start");
     std::vector<UsbDeviceInfo> infos;
-    UsbService::SetCallerValidForTest(0);
+    service_->callerValidOverride_ = 0;
     EXPECT_EQ(service_->GetAllDevices(infos), UEC_SERVICE_INVALID_OPERATION);
 
-    UsbService::SetCallerValidForTest(1);
+    service_->callerValidOverride_ = 1;
     auto host = service_->usbHostManager_;
     service_->usbHostManager_ = nullptr;
     EXPECT_EQ(service_->GetAllDevices(infos), UEC_SERVICE_INVALID_VALUE);
@@ -945,9 +969,9 @@ HWTEST_F(UsbDynamicControlServiceTest, UsbDynamicControlService_ParamChanged, Te
 HWTEST_F(UsbDynamicControlServiceTest, UsbDynamicControlService_DeviceAuthorize, TestSize.Level1)
 {
     USB_HILOGI(MODULE_USB_SERVICE, "UsbDynamicControlService_DeviceAuthorize start");
-    UsbService::SetCallerValidForTest(0);
+    service_->callerValidOverride_ = 0;
     EXPECT_EQ(CallUsbDeviceAuthorize(*service_, 1, 2, true), UEC_SERVICE_INVALID_OPERATION);
-    UsbService::SetCallerValidForTest(1);
+    service_->callerValidOverride_ = 1;
     EXPECT_EQ(CallUsbDeviceAuthorize(*service_, 0, 2, true), UEC_INTERFACE_INVALID_VALUE);
     EXPECT_EQ(CallUsbDeviceAuthorize(*service_, 1, 2, true), UEC_INTERFACE_INVALID_OPERATION);
 
@@ -984,9 +1008,9 @@ HWTEST_F(UsbDynamicControlServiceTest, UsbDynamicControlService_DeviceAuthorize,
 HWTEST_F(UsbDynamicControlServiceTest, UsbDynamicControlService_InterfaceAuthorize, TestSize.Level1)
 {
     USB_HILOGI(MODULE_USB_SERVICE, "UsbDynamicControlService_InterfaceAuthorize start");
-    UsbService::SetCallerValidForTest(0);
+    service_->callerValidOverride_ = 0;
     EXPECT_EQ(CallUsbInterfaceAuthorize(*service_, 1, 2, 0, 0, true), UEC_SERVICE_INVALID_OPERATION);
-    UsbService::SetCallerValidForTest(1);
+    service_->callerValidOverride_ = 1;
     EXPECT_EQ(CallUsbInterfaceAuthorize(*service_, 1, 2, 0, 0, true), UEC_INTERFACE_INVALID_OPERATION);
     EXPECT_EQ(CallUsbInterfaceAuthorize(*service_, 0, 2, 0, 0, true), UEC_INTERFACE_INVALID_VALUE);
 
@@ -1035,15 +1059,15 @@ HWTEST_F(UsbDynamicControlServiceTest, UsbDynamicControlService_InterfaceAuthori
 
 /**
  * @tc.name: UsbDynamicControlService_Callbacks
- * @tc.desc: callback permission/null/duplicate/unregister/notify payload/error/death/destructor paths
+ * @tc.desc: callback permission/null/duplicate/unregister/notify payload/error/death/cleanup paths
  * @tc.type: FUNC
  */
 HWTEST_F(UsbDynamicControlServiceTest, UsbDynamicControlService_Callbacks, TestSize.Level1)
 {
     USB_HILOGI(MODULE_USB_SERVICE, "UsbDynamicControlService_Callbacks start");
-    UsbService::SetCallerValidForTest(0);
+    service_->callerValidOverride_ = 0;
     EXPECT_EQ(service_->RegDeviceControlCallback(nullptr), UEC_SERVICE_INVALID_OPERATION);
-    UsbService::SetCallerValidForTest(1);
+    service_->callerValidOverride_ = 1;
     EXPECT_EQ(service_->RegDeviceControlCallback(nullptr), UEC_INTERFACE_INVALID_VALUE);
 
     sptr<MockDeviceControlRemote> remote = new (std::nothrow) MockDeviceControlRemote();
@@ -1064,7 +1088,6 @@ HWTEST_F(UsbDynamicControlServiceTest, UsbDynamicControlService_Callbacks, TestS
 
     EXPECT_EQ(service_->UnRegDeviceControlCallback(nullptr), UEC_INTERFACE_INVALID_VALUE);
     EXPECT_EQ(service_->UnRegDeviceControlCallback(remote), UEC_OK);
-    UsbService::SetCallerValidForTest(1);
     UsbDevice *device2 = CreateServiceTestDevice(1, 4);
     ASSERT_NE(device2, nullptr);
     service_->NotifyDeviceControlEvent(*device2, false);
@@ -1080,33 +1103,27 @@ HWTEST_F(UsbDynamicControlServiceTest, UsbDynamicControlService_Callbacks, TestS
     EXPECT_EQ(remote->sendCount, 2);
     delete device3;
 
-    auto globalService = UsbService::GetGlobalInstance();
-    ASSERT_NE(globalService, nullptr);
-    EXPECT_EQ(globalService->RegDeviceControlCallback(remote), UEC_OK);
-    sptr<UsbService::DeviceControlDeathRecipient> recipient =
-        new (std::nothrow) UsbService::DeviceControlDeathRecipient();
-    ASSERT_NE(recipient, nullptr);
-    wptr<IRemoteObject> remoteWptr = remote;
-    recipient->OnRemoteDied(remoteWptr);
-    EXPECT_TRUE(globalService->GetDeviceControlSubscribers().empty());
+    EXPECT_FALSE(service_->GetDeviceControlSubscribers().empty());
+    service_->RemoveDeviceControlSubscriber(remote);
+    EXPECT_TRUE(service_->GetDeviceControlSubscribers().empty());
     EXPECT_EQ(service_->UnRegDeviceControlCallback(remote), UEC_OK);
 }
 
 /**
- * @tc.name: UsbDynamicControlService_EdmModeOverride
- * @tc.desc: enterprise device management mode can be forced on/off for unit tests
+ * @tc.name: UsbDynamicControlService_EdmModeToggle
+ * @tc.desc: IsEdmEnabled reflects the test host manager override (default disabled, toggle on/off)
  * @tc.type: FUNC
  */
-HWTEST_F(UsbDynamicControlServiceTest, UsbDynamicControlService_EdmModeOverride, TestSize.Level1)
+HWTEST_F(UsbDynamicControlServiceTest, UsbDynamicControlService_EdmModeToggle, TestSize.Level1)
 {
-    USB_HILOGI(MODULE_USB_SERVICE, "UsbDynamicControlService_EdmModeOverride start");
-    UsbHostManager::SetEdmEnabledForTest(1);
-    EXPECT_TRUE(service_->usbHostManager_->IsEdmEnabled());
-    UsbHostManager::SetEdmEnabledForTest(0);
+    USB_HILOGI(MODULE_USB_SERVICE, "UsbDynamicControlService_EdmModeToggle start");
     EXPECT_FALSE(service_->usbHostManager_->IsEdmEnabled());
-    UsbHostManager::SetEdmEnabledForTest(-1);
-    (void)service_->usbHostManager_->IsEdmEnabled();
+    testHostManager_->edmEnabledOverride_ = 1;
+    EXPECT_TRUE(service_->usbHostManager_->IsEdmEnabled());
+    testHostManager_->edmEnabledOverride_ = 0;
+    EXPECT_FALSE(service_->usbHostManager_->IsEdmEnabled());
 }
+
 
 /**
  * @tc.name: UsbDynamicControl_DeviceTypeMatrix
@@ -1119,7 +1136,6 @@ HWTEST_F(UsbDynamicControlTest, UsbDynamicControl_DeviceTypeMatrix, TestSize.Lev
     sptr<MockUsbDeviceInterface> mock = new (std::nothrow) MockUsbDeviceInterface();
     ASSERT_NE(mock, nullptr);
     usbHostManager_->usbDeviceInterface_ = mock;
-    UsbHostManager::SetEdmEnabledForTest(0);
     const int32_t classes[] = {0x08, 0x03, 0x09, 0x00, 0xEF};
     constexpr uint8_t hubDevAddr = 4;
     for (uint8_t index = 0; index < sizeof(classes) / sizeof(classes[0]); ++index) {
@@ -1136,7 +1152,6 @@ HWTEST_F(UsbDynamicControlTest, UsbDynamicControl_DeviceTypeMatrix, TestSize.Lev
         EXPECT_NE(call.devAddr, hubDevAddr);
         EXPECT_FALSE(call.authorized);
     }
-    UsbHostManager::SetEdmEnabledForTest(-1);
 }
 
 /**
@@ -1165,7 +1180,6 @@ HWTEST_F(UsbDynamicControlTest, UsbDynamicControl_InitAndSkipBranches, TestSize.
     sptr<MockUsbDeviceInterface> mock = new (std::nothrow) MockUsbDeviceInterface();
     ASSERT_NE(mock, nullptr);
     usbHostManager_->usbDeviceInterface_ = mock;
-    UsbHostManager::SetEdmEnabledForTest(0);
     EXPECT_FALSE(usbHostManager_->hasActiveDevice());
 
     UsbDevice *enabledDevice = CreateTestDevice(DYN_TEST_BUS_NUM_1, 2, ENABLED);
@@ -1197,7 +1211,6 @@ HWTEST_F(UsbDynamicControlTest, UsbDynamicControl_InitAndSkipBranches, TestSize.
     mock->deviceCalls.clear();
     usbHostManager_->SetAllNonHubDevicesAuthorized(true);
     EXPECT_EQ(mock->deviceCalls.size(), 1);
-    UsbHostManager::SetEdmEnabledForTest(-1);
 }
 
 /**
@@ -1223,7 +1236,7 @@ HWTEST_F(UsbDynamicControlServiceTest, UsbDynamicControlService_DestructorCleanu
 HWTEST_F(UsbDynamicControlServiceTest, UsbDynamicControlService_UnRegPermission, TestSize.Level1)
 {
     USB_HILOGI(MODULE_USB_SERVICE, "UsbDynamicControlService_UnRegPermission start");
-    UsbService::SetCallerValidForTest(0);
+    service_->callerValidOverride_ = 0;
     EXPECT_EQ(service_->UnRegDeviceControlCallback(nullptr), UEC_SERVICE_INVALID_OPERATION);
 }
 
@@ -1275,7 +1288,6 @@ HWTEST_F(UsbDynamicControlTest, UsbDynamicControl_ModeExitIdempotentAndEdmDisabl
     sptr<MockUsbDeviceInterface> mock = new (std::nothrow) MockUsbDeviceInterface();
     ASSERT_NE(mock, nullptr);
     usbHostManager_->usbDeviceInterface_ = mock;
-    UsbHostManager::SetEdmEnabledForTest(0);
     UsbDevice *device = CreateTestDevice(DYN_TEST_BUS_NUM_1, 2, ENABLED);
     ASSERT_NE(device, nullptr);
     ASSERT_TRUE(usbHostManager_->AddDevice(device));
@@ -1292,7 +1304,6 @@ HWTEST_F(UsbDynamicControlTest, UsbDynamicControl_ModeExitIdempotentAndEdmDisabl
     mock->deviceCalls.clear();
     usbHostManager_->SetAllNonHubDevicesAuthorized(true);
     EXPECT_TRUE(mock->deviceCalls.empty());
-    UsbHostManager::SetEdmEnabledForTest(-1);
 }
 
 /**
@@ -1364,14 +1375,12 @@ HWTEST_F(UsbDynamicControlTest, UsbDynamicControl_ModeOffNoDisable, TestSize.Lev
     sptr<MockUsbDeviceInterface> mock = new (std::nothrow) MockUsbDeviceInterface();
     ASSERT_NE(mock, nullptr);
     usbHostManager_->usbDeviceInterface_ = mock;
-    UsbHostManager::SetEdmEnabledForTest(0);
     UsbDevice *device = CreateTestDevice(DYN_TEST_BUS_NUM_1, 2, ENABLED);
     ASSERT_NE(device, nullptr);
     ASSERT_TRUE(usbHostManager_->AddDevice(device));
     mock->deviceCalls.clear();
     usbHostManager_->ExecuteStrategy();
     EXPECT_TRUE(mock->deviceCalls.empty());
-    UsbHostManager::SetEdmEnabledForTest(-1);
 }
 
 /**
@@ -1462,7 +1471,6 @@ HWTEST_F(UsbDynamicControlServiceTest, UsbDynamicControlService_UnblockInterface
     EXPECT_EQ(mock_->interfaceCalls[0].interfaceId, 1);
     EXPECT_TRUE(mock_->interfaceCalls[0].authorized);
 
-    // Setting the same state again must be idempotent and not touch the HDI interface API.
     EXPECT_EQ(CallUsbInterfaceAuthorize(*service_, 1, 2, 1, 1, true), UEC_OK);
     EXPECT_EQ(mock_->interfaceCalls.size(), 1);
 
@@ -1610,7 +1618,6 @@ HWTEST_F(UsbDynamicControlServiceTest, UsbDynamicControlService_UnblockInterface
     EXPECT_FALSE(queried.GetConfigs()[0].GetInterfaces()[1].GetAuthorizeStatus());
 }
 
-#ifdef USB_SERVICE_TEST
 /**
  * @tc.name: UsbHostManager_BulkCallbackDeathRecipient_001
  * @tc.desc: OnRemoteDied triggers UnRegBulkCallback and degrades gracefully when HDI is null
@@ -1624,7 +1631,10 @@ HWTEST_F(UsbHostManagerActiveInterfacesTest, UsbHostManager_BulkCallbackDeathRec
     ASSERT_NE(hostManager, nullptr);
     HDI::Usb::V1_0::UsbDev devInfo = {TEST_BUS_NUM, TEST_DEV_ADDR};
     HDI::Usb::V1_0::UsbPipe pipe = {0, 1};
-    hostManager->TestTriggerBulkCallbackDeath(devInfo, pipe, 100);
+    sptr<UsbHostManager::BulkCallbackDeathRecipient> recipient =
+        new UsbHostManager::BulkCallbackDeathRecipient(devInfo, pipe, hostManager.get(), 100);
+    wptr<IRemoteObject> remoteWptr = nullptr;
+    recipient->OnRemoteDied(remoteWptr);
     USB_HILOGI(MODULE_USB_SERVICE, "UsbHostManager_BulkCallbackDeathRecipient_001 end");
 }
 
@@ -1642,12 +1652,14 @@ HWTEST_F(UsbHostManagerActiveInterfacesTest, UsbHostManager_BulkCallbackDeathRec
     HDI::Usb::V1_0::UsbDev devInfo = {TEST_BUS_NUM, TEST_DEV_ADDR};
     HDI::Usb::V1_0::UsbPipe pipe = {0, 1};
     uint32_t tokenId = 200;
-    hostManager->TestTriggerBulkCallbackDeath(devInfo, pipe, tokenId);
+    sptr<UsbHostManager::BulkCallbackDeathRecipient> recipient =
+        new UsbHostManager::BulkCallbackDeathRecipient(devInfo, pipe, hostManager.get(), tokenId);
+    wptr<IRemoteObject> remoteWptr = nullptr;
+    recipient->OnRemoteDied(remoteWptr);
     int32_t ret = hostManager->UnRegBulkCallback(devInfo, pipe, tokenId);
     EXPECT_EQ(ret, UEC_SERVICE_INVALID_VALUE);
     USB_HILOGI(MODULE_USB_SERVICE, "UsbHostManager_BulkCallbackDeathRecipient_002 end");
 }
-#endif // USB_SERVICE_TEST
 
 } // namespace USB
 } // namespace OHOS

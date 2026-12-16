@@ -147,7 +147,11 @@ void UsbConnectionNotifier::GetHapIcon()
     }
     size_t len = 0;
     std::unique_ptr<uint8_t[]> data;
-    resourceManager->GetMediaDataByName(ICON_NAME.c_str(), len, data);
+    int32_t ret = resourceManager->GetMediaDataByName(ICON_NAME.c_str(), len, data);
+    if (ret != 0 || data == nullptr || len == 0) {
+        USB_HILOGE(MODULE_USB_SERVICE, "GetMediaDataByName failed");
+        return;
+    }
     Media::SourceOptions opts;
     uint32_t errorCode = 0;
     std::unique_ptr<Media::ImageSource> imageSource =

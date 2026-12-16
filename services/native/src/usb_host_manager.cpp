@@ -129,10 +129,6 @@ constexpr const char* USB_DEV_FS_PATH = "/dev/bus/usb";
 #ifdef USB_MANAGER_PASS_THROUGH
 const std::string SERVICE_NAME = "usb_host_interface_service";
 #endif // USB_MANAGER_PASS_THROUGH
-#ifdef USB_SERVICE_TEST
-// Test-only override: <0 uses the production parameter path, 0/1 forces the result.
-std::atomic<int32_t> g_edmEnabledForTest{-1};
-#endif // USB_SERVICE_TEST
 
 UsbHostManager::UsbHostManager(SystemAbility *systemAbility)
 {
@@ -227,17 +223,6 @@ void UsbHostManager::BulkCallbackDeathRecipient::OnRemoteDied(const wptr<IRemote
     }
 }
 
-#ifdef USB_SERVICE_TEST
-void UsbHostManager::TestTriggerBulkCallbackDeath(const HDI::Usb::V1_0::UsbDev &devInfo,
-    const HDI::Usb::V1_0::UsbPipe &pipe, uint32_t callerTokenId)
-{
-    sptr<BulkCallbackDeathRecipient> recipient =
-        new BulkCallbackDeathRecipient(devInfo, pipe, this, callerTokenId);
-    wptr<IRemoteObject> remoteWptr = nullptr;
-    recipient->OnRemoteDied(remoteWptr);
-}
-#endif // USB_SERVICE_TEST
-
 void UsbHostManager::UsbEdmLoadCallback::OnLoadSystemAbilitySuccess(
     int32_t systemAbilityId, const sptr<IRemoteObject>& remoteObject)
 {
@@ -293,7 +278,8 @@ void UsbHostManager::ExecuteEdmStrategy()
     }
 
     if (!disableType.empty()) {
-        ret = isPermTypePolicy_? ManageUsbType(disableType, true) : ExecuteManageInterfaceType(disableType, true);
+        ret = isPermTypePolicy_.load() ?
+            ManageUsbType(disableType, true) : ExecuteManageInterfaceType(disableType, true);
         if (ret != UEC_OK) {
             USB_HILOGE(MODULE_USB_HOST, "ExecuteManageInterfaceType failed");
         }
@@ -1886,21 +1872,8 @@ std::string UsbHostManager::GetDevStringValFromIdx(uint8_t busNum, uint8_t devAd
     return strDesc;
 }
 
-#ifdef USB_SERVICE_TEST
-void UsbHostManager::SetEdmEnabledForTest(int32_t value)
-{
-    g_edmEnabledForTest.store(value);
-}
-#endif // USB_SERVICE_TEST
-
 bool UsbHostManager::IsEdmEnabled()
 {
-#ifdef USB_SERVICE_TEST
-    int32_t edmOverride = g_edmEnabledForTest.load();
-    if (edmOverride >= 0) {
-        return edmOverride == 1;
-    }
-#endif // USB_SERVICE_TEST
     std::string edmParaValue = OHOS::system::GetParameter("persist.edm.enterprise_config_enable", "false");
     USB_HILOGI(MODULE_USB_HOST, "edmParaValue enterprise_config_enable value is %{public}s", edmParaValue.c_str());
     return edmParaValue == "true";
@@ -2387,7 +2360,7 @@ int32_t UsbHostManager::GetEdmTypePolicy(sptr<IRemoteObject> remote, std::vector
         USB_HILOGE(MODULE_USB_HOST, "EdmTypeList size=[%{public}d] is invalid", size);
         return UEC_SERVICE_EDM_DEVICE_SIZE_EXCEED;
     } else if (size > 0) {
-        isPermTypePolicy_ = false;
+        isPermTypePolicy_.store(false);
     }
 
     USB_HILOGI(MODULE_USB_HOST, "%{public}s return size:%{public}d", __func__, size);
@@ -2424,7 +2397,7 @@ int32_t UsbHostManager::GetEdmPermTypePolicy(sptr<IRemoteObject> remote, std::ve
         USB_HILOGE(MODULE_USB_HOST, "EdmTypeList size=[%{public}d] is invalid", size);
         return UEC_SERVICE_EDM_DEVICE_SIZE_EXCEED;
     } else if (size > 0) {
-        isPermTypePolicy_ = true;
+        isPermTypePolicy_.store(true);
     }
 
     USB_HILOGI(MODULE_USB_HOST, "%{public}s return size:%{public}d", __func__, size);
@@ -2616,7 +2589,7 @@ void UsbHostManager::FindMatchingTypes(const std::unordered_map<InterfaceType, s
 
 int32_t UsbHostManager::ManageGlobalInterfaceImpl(bool disable)
 {
-    std::shared_lock lock(devicesMutex_);
+    std::unique_lock lock(devicesMutex_);
     USB_HILOGI(MODULE_USB_HOST, "list size %{public}zu", devices_.size());
     for (auto it = devices_.begin(); it != devices_.end(); ++it) {
         if ((disable && it->second->GetClass() != BASE_CLASS_HUB) ||
@@ -2766,6 +2739,7 @@ int32_t UsbHostManager::ManageDeviceTypeImpl(InterfaceType interfaceType, bool d
 void UsbHostManager::SetSerialManager(std::shared_ptr<SERIAL::SerialManager> serialManager)
 {
     USB_HILOGI(MODULE_USB_HOST, "%{public}s: enter", __func__);
+    std::unique_lock lock(serialManagerMutex_);
     if (serialManager != nullptr) {
         USB_HILOGI(MODULE_USB_HOST, "%{public}s: update serial manager", __func__);
         usbSerialManager_ = serialManager;
@@ -2775,14 +2749,17 @@ void UsbHostManager::SetSerialManager(std::shared_ptr<SERIAL::SerialManager> ser
 void UsbHostManager::AddUsbSerialDevice(UsbDevice &dev)
 {
     USB_HILOGI(MODULE_USB_HOST, "%{public}s: enter", __func__);
-    if (usbSerialManager_ == nullptr) {
-        USB_HILOGW(MODULE_USB_HOST, "%{public}s: serial not init", __func__);
-        return;
-    }
     std::vector<OHOS::HDI::Usb::Serial::V1_0::SerialPort> serialList;
-    if (usbSerialManager_->SerialGetPortList(serialList) != UEC_OK) {
-        USB_HILOGE(MODULE_USB_HOST, "%{public}s: failed to get serial devices", __func__);
-        return;
+    {
+        std::unique_lock lock(serialManagerMutex_);
+        if (usbSerialManager_ == nullptr) {
+            USB_HILOGW(MODULE_USB_HOST, "%{public}s: serial not init", __func__);
+            return;
+        }
+        if (usbSerialManager_->SerialGetPortList(serialList) != UEC_OK) {
+            USB_HILOGE(MODULE_USB_HOST, "%{public}s: failed to get serial devices", __func__);
+            return;
+        }
     }
     for (auto &port : serialList) {
         if (port.deviceInfo.busNum == dev.GetBusNum() && port.deviceInfo.devAddr == dev.GetDevAddr()) {

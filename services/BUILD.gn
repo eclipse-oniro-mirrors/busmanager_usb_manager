@@ -47,6 +47,7 @@ ohos_shared_library("usbservice") {
     "native/src/usb_report_sys_event.cpp",
     "native/src/usb_right_database.cpp",
     "native/src/usb_right_db_helper.cpp",
+    "native/src/usb_right_exempt_db_helper.cpp",
     "native/src/usb_right_manager.cpp",
     "native/src/usb_service.cpp",
     "native/src/usb_service_subscriber.cpp",

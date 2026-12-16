@@ -15,7 +15,6 @@
 
 #include "usb_service.h"
 
-#include <atomic>
 #include <cstdio>
 #include <filesystem>
 #include <iostream>
@@ -77,7 +76,9 @@ constexpr int32_t BULK_TRANSFER_TYPE = 2;
 constexpr int32_t INTP_TRANSFER_TYPE = 3;
 constexpr uint32_t MEMSIZE_MAX = 512 * 1024 * 1024;
 constexpr uint32_t ARGLIST_SIZE_MIN = 2;
+constexpr uint32_t CONTROL_TRANSFER_MAX_LENGTH = 64 * 1024;
 const std::u16string DEVICE_CONTROL_CALLBACK_DESCRIPTOR = u"ohos.edm.UsbDeviceControlCallback";
+
 #endif // USB_MANAGER_FEATURE_HOST
 #if defined(USB_MANAGER_FEATURE_HOST) || defined(USB_MANAGER_FEATURE_DEVICE)
 constexpr int32_t USB_RIGHT_USERID_INVALID = -1;
@@ -88,10 +89,9 @@ static const std::filesystem::path TTYACM_PATH = "/sys/class/tty";
 static const std::string TTYACM_PREFIX = "ttyACM";
 constexpr const pid_t ROOT_UID = 0;
 constexpr const pid_t EDM_UID = 3057;
-#ifdef USB_SERVICE_TEST
-// Test-only override: <0 uses the production token/UID checks, 0/1 forces the result.
-std::atomic<int32_t> g_callerValidForTest{-1};
-#endif // USB_SERVICE_TEST
+/* specific SAs allowed to config usb right exempt apps */
+constexpr const pid_t IAM_UID = 1088;
+constexpr const pid_t ENTERPRISE_ACCOUNT_AUTH_UID = 7058;
 } // namespace
 auto g_serviceInstance = DelayedSpSingleton<UsbService>::GetInstance();
 const bool G_REGISTER_RESULT =
@@ -473,7 +473,7 @@ bool UsbService::InitUsbd()
     }
     recipient_ = new UsbdDeathRecipient();
     sptr<IRemoteObject> remote = OHOS::HDI::hdi_objcast<HDI::Usb::V1_0::IUsbInterface>(usbd_);
-    if (!remote->AddDeathRecipient(recipient_)) {
+    if (remote == nullptr || !remote->AddDeathRecipient(recipient_)) {
         USB_HILOGE(MODULE_USB_SERVICE, "add DeathRecipient failed");
         return false;
     }
@@ -503,6 +503,7 @@ void UsbService::OnStop()
         return;
     }
     ready_ = false;
+    Memory::MemMgrClient::GetInstance().NotifyProcessStatus(getpid(), 1, 0, USB_SYSTEM_ABILITY_ID);
 #ifdef USB_MANAGER_PASS_THROUGH
 #ifdef USB_MANAGER_FEATURE_HOST
     if (usbHostManager_ == nullptr) {
@@ -531,7 +532,6 @@ void UsbService::OnStop()
     remote->RemoveDeathRecipient(recipient_);
     recipient_.clear();
     usbd_->UnbindUsbdSubscriber(usbdSubscriber_);
-    Memory::MemMgrClient::GetInstance().NotifyProcessStatus(getpid(), 1, 0, USB_SYSTEM_ABILITY_ID);
 #endif // USB_MANAGER_PASS_THROUGH
 }
 // LCOV_EXCL_STOP
@@ -1102,43 +1102,59 @@ int32_t UsbService::ClaimInterfaceExclusive(uint8_t busNum, uint8_t devAddr, uin
         if (it != claimStateMap_.end()) {
             if (it->second.exclusiveOwner == tokenId) {
                 isRepeat = true;
-            } else if (it->second.exclusiveOwner != 0) {
-                return UEC_INTERFACE_BUSY;
-            } else if (it->second.normalClaimed) {
+            } else if (it->second.exclusiveOwner != 0 || it->second.normalClaimed) {
                 return UEC_INTERFACE_BUSY;
             }
         }
+        if (cb == nullptr) {
+            USB_HILOGE(MODULE_USB_HOST, "ClaimInterfaceExclusive cb is nullptr");
+            return UEC_SERVICE_INVALID_VALUE;
+        }
+        sptr<ClaimDeathRecipient> recipient =
+            new ClaimDeathRecipient(busNum, devAddr, interfaceid, tokenId);
+        if (recipient == nullptr || !cb->AsObject()->AddDeathRecipient(recipient)) {
+            USB_HILOGE(MODULE_USB_HOST, "ClaimInterfaceExclusive add DeathRecipient failed");
+            return UEC_SERVICE_ADD_DEATH_RECIPIENT_FAILED;
+        }
+        if (isRepeat) {
+            if (it->second.notifyCallback != nullptr && it->second.claimRecipient != nullptr) {
+                it->second.notifyCallback->AsObject()->RemoveDeathRecipient(it->second.claimRecipient);
+            }
+            it->second.notifyCallback = cb;
+            it->second.claimRecipient = recipient;
+        } else {
+            claimStateMap_[key].exclusiveOwner = tokenId;
+            claimStateMap_[key].notifyCallback = cb;
+            claimStateMap_[key].claimRecipient = recipient;
+        }
     }
+
     int32_t ret = usbHostManager_->ClaimInterface(busNum, devAddr, interfaceid, force);
     if (ret != UEC_OK) {
+        RollbackExclusiveReserve(key, tokenId, isRepeat);
         return ret;
     }
-    RegisterExclusiveCallback(key, busNum, devAddr, interfaceid, tokenId, cb, isRepeat);
     return UEC_OK;
 }
 
-void UsbService::RegisterExclusiveCallback(const std::string &key, uint8_t busNum, uint8_t devAddr,
-    uint8_t interfaceid, uint32_t tokenId, const sptr<IClaimExclusiveCallback> &cb, bool isRepeat)
+void UsbService::RollbackExclusiveReserve(const std::string &key, uint32_t tokenId, bool isRepeat)
 {
-    if (cb == nullptr) {
-        return;
-    }
-    sptr<ClaimDeathRecipient> recipient =
-        new ClaimDeathRecipient(busNum, devAddr, interfaceid, tokenId);
-    if (recipient == nullptr || !cb->AsObject()->AddDeathRecipient(recipient)) {
-        USB_HILOGE(MODULE_USB_HOST, "ClaimInterfaceExclusive add DeathRecipient failed");
+    if (isRepeat) {
         return;
     }
     std::lock_guard<std::mutex> guard(claimMutex_);
-    auto &state = claimStateMap_[key];
-    if (!isRepeat) {
-        state.exclusiveOwner = tokenId;
+    auto it = claimStateMap_.find(key);
+    if (it != claimStateMap_.end() && it->second.exclusiveOwner == tokenId) {
+        if (it->second.notifyCallback != nullptr && it->second.claimRecipient != nullptr) {
+            it->second.notifyCallback->AsObject()->RemoveDeathRecipient(it->second.claimRecipient);
+        }
+        it->second.exclusiveOwner = 0;
+        it->second.notifyCallback = nullptr;
+        it->second.claimRecipient = nullptr;
+        if (!it->second.normalClaimed) {
+            claimStateMap_.erase(it);
+        }
     }
-    if (state.notifyCallback != nullptr && state.claimRecipient != nullptr) {
-        state.notifyCallback->AsObject()->RemoveDeathRecipient(state.claimRecipient);
-    }
-    state.notifyCallback = cb;
-    state.claimRecipient = recipient;
 }
 
 int32_t UsbService::SetInterface(uint8_t busNum, uint8_t devAddr, uint8_t interfaceid, uint8_t altIndex)
@@ -2038,6 +2054,10 @@ int32_t UsbService::UsbControlTransfer(
 {
     if (usbHostManager_ == nullptr) {
         USB_HILOGE(MODULE_USB_HOST, "UsbService::usbHostManager_ is nullptr");
+        return UEC_SERVICE_INVALID_VALUE;
+    }
+    if (ctrlParams.length < 0 || ctrlParams.length > CONTROL_TRANSFER_MAX_LENGTH || ctrlParams.timeout < 0) {
+        USB_HILOGE(MODULE_USB_HOST, "UsbService::UsbControlTransfer invalid param");
         return UEC_SERVICE_INVALID_VALUE;
     }
 
@@ -3701,21 +3721,8 @@ int32_t UsbService::DeviceEvent(const HDI::Usb::V1_0::USBDeviceInfo &info)
 }
 // LCOV_EXCL_STOP
 
-#ifdef USB_SERVICE_TEST
-void UsbService::SetCallerValidForTest(int32_t value)
-{
-    g_callerValidForTest.store(value);
-}
-#endif // USB_SERVICE_TEST
-
 bool UsbService::IsCallerValid()
 {
-#ifdef USB_SERVICE_TEST
-    int32_t callerOverride = g_callerValidForTest.load();
-    if (callerOverride >= 0) {
-        return callerOverride == 1;
-    }
-#endif // USB_SERVICE_TEST
     AccessTokenID callerToken = IPCSkeleton::GetCallingTokenID();
     auto callerTokenType = AccessTokenKit::GetTokenType(callerToken);
     if (callerTokenType == TypeATokenTypeEnum::TOKEN_NATIVE) {
@@ -3723,6 +3730,65 @@ bool UsbService::IsCallerValid()
         return callerAppUid == ROOT_UID || callerAppUid == EDM_UID;
     }
     return false;
+}
+
+bool UsbService::IsExemptCallerValid()
+{
+    AccessTokenID callerToken = IPCSkeleton::GetCallingTokenID();
+    auto callerTokenType = AccessTokenKit::GetTokenType(callerToken);
+    if (callerTokenType == TypeATokenTypeEnum::TOKEN_NATIVE) {
+        pid_t callerAppUid = IPCSkeleton::GetCallingAppUid();
+        return callerAppUid == ROOT_UID || callerAppUid == IAM_UID ||
+            callerAppUid == ENTERPRISE_ACCOUNT_AUTH_UID;
+    }
+    return false;
+}
+
+bool UsbService::IsExemptEdmEnabled()
+{
+    if (usbRightManager_ == nullptr) {
+        USB_HILOGE(MODULE_USB_SERVICE, "invalid usbRightManager_");
+        return false;
+    }
+    return usbRightManager_->IsExemptEdmEnabled();
+}
+
+int32_t UsbService::AddUsbRightExemptApp(int32_t userId, const std::string &bundleName)
+{
+    USB_HILOGI(MODULE_USB_SERVICE, "%{public}s: userId=%{public}d bundleName=%{public}s", __func__, userId,
+        bundleName.c_str());
+    if (!IsExemptCallerValid()) {
+        USB_HILOGE(MODULE_USB_SERVICE, "%{public}s: caller invalid", __func__);
+        return UEC_SERVICE_INVALID_OPERATION;
+    }
+    if (!IsExemptEdmEnabled()) {
+        USB_HILOGE(MODULE_USB_SERVICE, "%{public}s: edm not enabled", __func__);
+        return UEC_SERVICE_EXECUTE_POLICY_FAILED;
+    }
+    int32_t ret = usbRightManager_->AddUsbRightExemptApp(userId, bundleName);
+    if (ret != UEC_OK) {
+        USB_HILOGE(MODULE_USB_SERVICE, "%{public}s: failed ret=%{public}d", __func__, ret);
+    }
+    return ret;
+}
+
+int32_t UsbService::DelUsbRightExemptApp(int32_t userId, const std::string &bundleName)
+{
+    USB_HILOGI(MODULE_USB_SERVICE, "%{public}s: userId=%{public}d bundleName=%{public}s", __func__, userId,
+        bundleName.c_str());
+    if (!IsExemptCallerValid()) {
+        USB_HILOGE(MODULE_USB_SERVICE, "%{public}s: caller invalid", __func__);
+        return UEC_SERVICE_INVALID_OPERATION;
+    }
+    if (!IsExemptEdmEnabled()) {
+        USB_HILOGE(MODULE_USB_SERVICE, "%{public}s: edm not enabled", __func__);
+        return UEC_SERVICE_EXECUTE_POLICY_FAILED;
+    }
+    int32_t ret = usbRightManager_->DelUsbRightExemptApp(userId, bundleName);
+    if (ret != UEC_OK) {
+        USB_HILOGE(MODULE_USB_SERVICE, "%{public}s: failed ret=%{public}d", __func__, ret);
+    }
+    return ret;
 }
 
 // LCOV_EXCL_START
@@ -3762,6 +3828,10 @@ int32_t UsbService::ValidateUsbSerialManagerAndPort(int32_t portId)
 int32_t UsbService::SerialOpen(int32_t portId, const sptr<IRemoteObject> &serialRemote)
 {
     USB_HILOGI(MODULE_USB_SERVICE, "%{public}s: Start", __func__);
+    if (serialRemote == nullptr) {
+        USB_HILOGE(MODULE_USB_SERVICE, "%{public}s: serialRemote is nullptr", __func__);
+        return UEC_SERVICE_INVALID_VALUE;
+    }
     int32_t ret = ValidateUsbSerialManagerAndPort(portId);
     if (ret != UEC_OK) {
         USB_HILOGE(MODULE_USB_SERVICE, "%{public}s: ValidateUsbSerialManagerAndPort failed", __func__);
@@ -3936,6 +4006,7 @@ int32_t UsbService::SerialGetAttribute(int32_t portId, UsbSerialAttr& attributeI
     if (ret != UEC_OK) {
         USB_HILOGE(MODULE_USB_SERVICE, "%{public}s: SerialGetAttribute failed", __func__);
         ReportUsbSerialOperationFaultSysEvent(portId, "SerialGetAttribute", ret, "SerialGetAttribute failed");
+        return ret;
     }
     SerialAttributeChange(attributeInfo, serialAttr);
     return ret;

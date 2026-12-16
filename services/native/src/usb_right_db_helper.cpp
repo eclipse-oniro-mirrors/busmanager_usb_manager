@@ -577,11 +577,13 @@ int32_t UsbRightDbHelper::AddOrUpdateRightRecord(int32_t uid, const std::string 
     bool isUpdate = false;
     ret = CheckIfNeedUpdateEx(isUpdate, uid, deviceName, bundleName, tokenId);
     if (ret < USB_RIGHT_OK) {
+        (void)rightDatabase_->RollBack();
         USB_HILOGE(MODULE_USB_HOST, "check if need update error: %{public}d", ret);
         return ret;
     }
     ret = AddOrUpdateRightRecordEx(isUpdate, uid, deviceName, bundleName, tokenId, info);
     if (ret < USB_RIGHT_OK) {
+        (void)rightDatabase_->RollBack();
         USB_HILOGE(MODULE_USB_HOST, "add or update error: %{public}d", ret);
         return ret;
     }

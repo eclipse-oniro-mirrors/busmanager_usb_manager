@@ -535,8 +535,8 @@ int32_t UsbDeviceManager::UserChangeProcess()
         ret = usbd_->SetCurrentFunctions(funcs);
 #endif // USB_MANAGER_V2_0
         if (ret == ERR_OK && funcs != currentFunctions_) {
-            currentFunctions_ = funcs;
             ReportFuncChangeSysEvent(currentFunctions_, funcs);
+            currentFunctions_ = funcs;
             BroadcastFuncChange(connected_, currentFunctions_);
         }
     }
@@ -825,7 +825,7 @@ void UsbDeviceManager::ReportFuncChangeSysEvent(int32_t currentFunctions, int32_
     USB_HILOGI(MODULE_USB_DEVICE, "Device function Indicates the switch point information:");
     HiSysEventWrite(HiSysEvent::Domain::USB, "FUNCTION_CHANGED",
         HiSysEvent::EventType::BEHAVIOR, "CURRENT_FUNCTION",
-        currentFunctions_, "UPDATE_FUNCTION", updateFunctions);
+        currentFunctions, "UPDATE_FUNCTION", updateFunctions);
 }
 
 void UsbDeviceManager::ReportDevicePlugSysEvent(int32_t currentFunctions, bool connected)

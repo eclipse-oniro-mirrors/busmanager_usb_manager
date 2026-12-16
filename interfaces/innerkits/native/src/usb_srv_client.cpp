@@ -1559,5 +1559,35 @@ int32_t UsbSrvClient::AddSerialRight(uint32_t tokenId, int32_t portId)
     }
     return ret;
 }
+
+int32_t UsbSrvClient::AddUsbRightExemptApp(int32_t userId, const std::string &bundleName)
+{
+    USB_HILOGI(MODULE_USB_INNERKIT, "Calling AddUsbRightExemptApp");
+    RETURN_IF_WITH_RET(Connect(true) != UEC_OK, UEC_INTERFACE_NO_INIT);
+    std::shared_lock<std::shared_mutex> lock(mutex_);
+    RETURN_IF_WITH_RET(proxy_ == nullptr, UEC_INTERFACE_NO_INIT);
+    int32_t ret = proxy_->AddUsbRightExemptApp(userId, bundleName);
+    if (ret != UEC_OK) {
+        USB_HILOGE(MODULE_USB_INNERKIT, "UsbSrvClient::AddUsbRightExemptApp failed ret = %{public}d!", ret);
+        return ret;
+    }
+    USB_HILOGI(MODULE_USB_INNERKIT, "Calling AddUsbRightExemptApp ret = %{public}d!", ret);
+    return ret;
+}
+
+int32_t UsbSrvClient::DelUsbRightExemptApp(int32_t userId, const std::string &bundleName)
+{
+    USB_HILOGI(MODULE_USB_INNERKIT, "Calling DelUsbRightExemptApp");
+    RETURN_IF_WITH_RET(Connect(true) != UEC_OK, UEC_INTERFACE_NO_INIT);
+    std::shared_lock<std::shared_mutex> lock(mutex_);
+    RETURN_IF_WITH_RET(proxy_ == nullptr, UEC_INTERFACE_NO_INIT);
+    int32_t ret = proxy_->DelUsbRightExemptApp(userId, bundleName);
+    if (ret != UEC_OK) {
+        USB_HILOGE(MODULE_USB_INNERKIT, "UsbSrvClient::DelUsbRightExemptApp failed ret = %{public}d!", ret);
+        return ret;
+    }
+    USB_HILOGI(MODULE_USB_INNERKIT, "Calling DelUsbRightExemptApp ret = %{public}d!", ret);
+    return ret;
+}
 } // namespace USB
 } // namespace OHOS

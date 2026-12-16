@@ -19,5 +19,6 @@ group("usb_unittest_test") {
   deps = [
     "${usb_manager_path}/test/fuzztest:fuzztest",
     "${usb_manager_path}/test/native/unittest:usb_manager_unittest",
+    "${usb_manager_path}/test/native/virtual_bus_unittest:test_virtual_usb_bus",
   ]
 }

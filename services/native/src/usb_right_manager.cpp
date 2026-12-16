@@ -34,6 +34,7 @@
 #include "tokenid_kit.h"
 #include "usb_errors.h"
 #include "usb_right_db_helper.h"
+#include "usb_right_exempt_db_helper.h"
 #include "usb_napi_errors.h"
 #include "usb_srv_support.h"
 #include "usb_service.h"
@@ -185,6 +186,12 @@ bool UsbRightManager::HasRight(const std::string &deviceName, const std::string 
     if (helper == nullptr) {
         USB_HILOGE(MODULE_USB_HOST, "helper is nullptr, false");
         return false;
+    }
+    /* exempt apps are only enabled on enterprise device (IsEdmEnabled), bypass normal right check when hit */
+    if (IsExemptEdmEnabled() && IsExemptApp(userId, bundleName)) {
+        USB_HILOGI(MODULE_USB_HOST, "exempt app, has right bypass: dev=%{public}s app=%{public}s",
+            deviceName.c_str(), bundleName.c_str());
+        return true;
     }
     return !helper->IsRecordExpired(userId, deviceName, bundleName, tokenId, nowTime);
 }
@@ -470,9 +477,9 @@ int32_t UsbRightManager::CancelDeviceRight(const std::string &deviceName, const 
     }
     int32_t ret = helper->DeleteRightRecord(userId, deviceName, bundleName, tokenId);
     if (ret < 0) {
-        USB_HILOGW(MODULE_USB_HOST, "delete failed: %{public}s/%{public}s/%{public}d", deviceName.c_str(),
+        USB_HILOGW(MODULE_USB_HOST, "delete failed: %{private}s/%{public}s/%{public}d", deviceName.c_str(),
             bundleName.c_str(), userId);
-        return UEC_OK;
+        return UEC_SERVICE_DATABASE_OPERATION_FAILED;
     }
     return UEC_OK;
 }
@@ -792,11 +799,15 @@ int32_t UsbRightManager::CleanUpRightAppUninstalled(int32_t uid, int32_t &totalA
     std::shared_ptr<UsbRightDbHelper> helper = UsbRightDbHelper::GetInstance();
     if (helper == nullptr) {
         USB_HILOGE(MODULE_USB_HOST, "helper is nullptr, false");
-        return false;
+        return USB_RIGHT_RDB_EXECUTE_FAILTURE;
     }
     int32_t ret = helper->QueryRightRecordApps(uid, apps);
-    if (ret <= 0) {
-        /* error or empty record */
+    if (ret < 0) {
+        /* error */
+        return ret;
+    }
+    if (ret == 0) {
+        /* empty record */
         return USB_RIGHT_NOP;
     }
     totalApps = static_cast<int32_t>(apps.size());
@@ -823,11 +834,15 @@ int32_t UsbRightManager::CleanUpRightAppUninstalled(int32_t uid, const std::stri
     std::shared_ptr<UsbRightDbHelper> helper = UsbRightDbHelper::GetInstance();
     if (helper == nullptr) {
         USB_HILOGE(MODULE_USB_HOST, "helper is nullptr, false");
-        return false;
+        return USB_RIGHT_RDB_EXECUTE_FAILTURE;
     }
     int32_t ret = helper->QueryRightRecordApps(uid, apps);
-    if (ret <= 0) {
-        /* error or empty record */
+    if (ret < 0) {
+        /* error */
+        return ret;
+    }
+    if (ret == 0) {
+        /* empty record */
         return USB_RIGHT_NOP;
     }
     int32_t index = 0;
@@ -1149,6 +1164,121 @@ void UsbRightManager::UsbAbilityConn::CloseDialog()
         success = reply.ReadInt32(replyCode);
     }
     USB_HILOGI(MODULE_USB_HOST, "CloseDialog: ret=%{public}d, %{public}d, %{public}d", ret, success, replyCode);
+}
+
+int32_t UsbRightManager::AddUsbRightExemptApp(int32_t userId, const std::string &bundleName)
+{
+    if (userId < 0 || bundleName.empty()) {
+        USB_HILOGE(MODULE_USB_HOST, "invalid input: userId=%{public}d app empty=%{public}d", userId,
+            static_cast<int32_t>(bundleName.empty()));
+        return UEC_SERVICE_INVALID_VALUE;
+    }
+    std::shared_ptr<UsbRightExemptDbHelper> helper = UsbRightExemptDbHelper::GetInstance();
+    if (helper == nullptr) {
+        USB_HILOGE(MODULE_USB_HOST, "exempt helper is nullptr");
+        return UEC_SERVICE_DATABASE_OPERATION_FAILED;
+    }
+    std::lock_guard<std::mutex> guard(exemptRecordMutex_);
+
+    uint32_t totalCount = 0;
+    int32_t ret = helper->QueryExemptRecordCount(totalCount);
+    if (ret != USB_RIGHT_OK) {
+        USB_HILOGE(MODULE_USB_HOST, "query exempt count failed: %{public}d", ret);
+        return UEC_SERVICE_DATABASE_OPERATION_FAILED;
+    }
+    if (totalCount >= USB_RIGHT_EXEMPT_COUNT_MAX) {
+        USB_HILOGE(MODULE_USB_HOST, "exempt count reach max: %{public}u", totalCount);
+        return UEC_SERVICE_EDM_DEVICE_SIZE_EXCEED;
+    }
+
+    uint32_t recordCount = 0;
+    ret = helper->QueryExemptRecord(userId, bundleName, recordCount);
+    if (ret != USB_RIGHT_OK) {
+        USB_HILOGE(MODULE_USB_HOST, "query exempt record failed: %{public}d", ret);
+        return UEC_SERVICE_DATABASE_OPERATION_FAILED;
+    }
+    if (recordCount > 0) {
+        USB_HILOGE(MODULE_USB_HOST, "record already exists, do not add: uid=%{public}d app=%{public}s", userId,
+            bundleName.c_str());
+        return UEC_SERVICE_INVALID_VALUE;
+    }
+    ret = helper->AddExemptRecord(userId, bundleName);
+    if (ret != USB_RIGHT_OK) {
+        USB_HILOGE(MODULE_USB_HOST, "add exempt record failed: %{public}d", ret);
+        return UEC_SERVICE_DATABASE_OPERATION_FAILED;
+    }
+    USB_HILOGI(MODULE_USB_HOST, "add exempt record success: uid=%{public}d app=%{public}s", userId,
+        bundleName.c_str());
+    return UEC_OK;
+}
+
+int32_t UsbRightManager::DelUsbRightExemptApp(int32_t userId, const std::string &bundleName)
+{
+    if (userId < 0) {
+        USB_HILOGE(MODULE_USB_HOST, "invalid input: userId=%{public}d", userId);
+        return UEC_SERVICE_INVALID_VALUE;
+    }
+    std::shared_ptr<UsbRightExemptDbHelper> helper = UsbRightExemptDbHelper::GetInstance();
+    if (helper == nullptr) {
+        USB_HILOGE(MODULE_USB_HOST, "exempt helper is nullptr");
+        return UEC_SERVICE_DATABASE_OPERATION_FAILED;
+    }
+    std::lock_guard<std::mutex> guard(exemptRecordMutex_);
+    uint32_t changedRows = 0;
+    int32_t ret;
+    if (bundleName.empty()) {
+        ret = helper->DeleteUidExemptRecord(userId, changedRows);
+    } else {
+        ret = helper->DeleteExemptRecord(userId, bundleName, changedRows);
+    }
+    if (ret != USB_RIGHT_OK) {
+        USB_HILOGE(MODULE_USB_HOST, "delete exempt record failed: %{public}d", ret);
+        return UEC_SERVICE_DATABASE_OPERATION_FAILED;
+    }
+    if (changedRows == 0) {
+        if (bundleName.empty()) {
+            /* delete all records of userId: not exists also return success */
+            USB_HILOGI(MODULE_USB_HOST, "no record of uid, return success: uid=%{public}d", userId);
+            return UEC_OK;
+        }
+        /* delete (userId, bundleName) record: not exists return failure */
+        USB_HILOGE(MODULE_USB_HOST, "target record not exists: uid=%{public}d app=%{public}s", userId,
+            bundleName.c_str());
+        return UEC_SERVICE_INVALID_VALUE;
+    }
+    return UEC_OK;
+}
+
+bool UsbRightManager::IsExemptApp(int32_t userId, const std::string &bundleName)
+{
+    if (userId < 0 || bundleName.empty()) {
+        USB_HILOGE(MODULE_USB_HOST, "invalid input: userId=%{public}d app empty=%{public}d", userId,
+            static_cast<int32_t>(bundleName.empty()));
+        return false;
+    }
+    std::shared_ptr<UsbRightExemptDbHelper> helper = UsbRightExemptDbHelper::GetInstance();
+    if (helper == nullptr) {
+        USB_HILOGE(MODULE_USB_HOST, "exempt helper is nullptr");
+        return false;
+    }
+    uint32_t count = 0;
+    int32_t ret = helper->QueryExemptRecord(userId, bundleName, count);
+    if (ret != USB_RIGHT_OK) {
+        USB_HILOGE(MODULE_USB_HOST, "query exempt record failed: %{public}d", ret);
+        return false;
+    }
+    if (count == 0) {
+        return false;
+    }
+    USB_HILOGI(MODULE_USB_HOST, "exempt app hit: uid=%{public}d app=%{public}s", userId, bundleName.c_str());
+    return true;
+}
+
+bool UsbRightManager::IsExemptEdmEnabled()
+{
+    std::string edmParaValue = OHOS::system::GetParameter("persist.edm.enterprise_config_enable", "false");
+    USB_HILOGI(MODULE_USB_HOST, "enterprise_config_enable value is %{public}s", edmParaValue.c_str());
+    return edmParaValue == "true";
 }
 } // namespace USB
 } // namespace OHOS

@@ -90,9 +90,6 @@ public:
         return ready_;
     }
     static sptr<UsbService> GetGlobalInstance();
-#ifdef USB_SERVICE_TEST
-    static void SetCallerValidForTest(int32_t value);
-#endif // USB_SERVICE_TEST
 #ifndef USB_MANAGER_PASS_THROUGH
     int32_t SetUsbd(const sptr<HDI::Usb::V1_2::IUsbInterface> &usbd);
 #endif // USB_MANAGER_PASS_THROUGH
@@ -216,6 +213,8 @@ public:
     int32_t AddSerialRight(uint32_t tokenId, int32_t portId) override;
     int32_t CancelSerialRight(int32_t portId) override;
     int32_t RequestSerialRight(int32_t portId, bool &hasRight) override;
+    int32_t AddUsbRightExemptApp(int32_t userId, const std::string &bundleName) override;
+    int32_t DelUsbRightExemptApp(int32_t userId, const std::string &bundleName) override;
 
 private:
     void SerialAttributeChange(const UsbSerialAttr &serialAttr,
@@ -330,7 +329,11 @@ private:
     int32_t PreCallFunction();
     int32_t InitUsbRight();
     // Native-only check (root/EDM SA). HAP callers are not accepted.
-    bool IsCallerValid();
+    virtual bool IsCallerValid();
+    // Native-only check (root/specific SA). for usb right exempt apps. HAP callers are not accepted.
+    bool IsExemptCallerValid();
+    // check enterprise device flag for usb right exempt apps
+    bool IsExemptEdmEnabled();
     void DumpHelp(int32_t fd);
     void OnAddSystemAbility(int32_t systemAbilityId, const std::string &deviceId) override;
     bool InitSerial();
@@ -386,8 +389,7 @@ private:
     void RemoveExclusiveClaimByDevice(uint8_t busNum, uint8_t devAddr, uint32_t tokenId);
     void RemoveAllClaimByDevice(uint8_t busNum, uint8_t devAddr);
     void NotifyExclusiveOwner(uint8_t busNum, uint8_t devAddr, uint8_t interface, uint32_t tokenId);
-    void RegisterExclusiveCallback(const std::string &key, uint8_t busNum, uint8_t devAddr, uint8_t interfaceid,
-        uint32_t tokenId, const sptr<IClaimExclusiveCallback> &cb, bool isRepeat);
+    void RollbackExclusiveReserve(const std::string &key, uint32_t tokenId, bool isRepeat);
     std::mutex claimMutex_;
     std::map<std::string, ClaimInterfaceState> claimStateMap_;
 #endif // USB_MANAGER_FEATURE_HOST
