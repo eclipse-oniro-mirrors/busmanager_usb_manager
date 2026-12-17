@@ -77,6 +77,8 @@ constexpr int32_t INTP_TRANSFER_TYPE = 3;
 constexpr uint32_t MEMSIZE_MAX = 512 * 1024 * 1024;
 constexpr uint32_t ARGLIST_SIZE_MIN = 2;
 constexpr uint32_t CONTROL_TRANSFER_MAX_LENGTH = 64 * 1024;
+const std::u16string DEVICE_CONTROL_CALLBACK_DESCRIPTOR = u"ohos.edm.UsbDeviceControlCallback";
+
 #endif // USB_MANAGER_FEATURE_HOST
 #if defined(USB_MANAGER_FEATURE_HOST) || defined(USB_MANAGER_FEATURE_DEVICE)
 constexpr int32_t USB_RIGHT_USERID_INVALID = -1;
@@ -1699,8 +1701,16 @@ std::vector<sptr<IRemoteObject>> UsbService::GetDeviceControlSubscribers()
 
 void UsbService::SendDeviceControlEvent(const sptr<IRemoteObject> &remote, const UsbDevice &device, bool attached)
 {
+    if (remote == nullptr) {
+        USB_HILOGE(MODULE_USB_SERVICE, "%{public}s: remote is nullptr", __func__);
+        return;
+    }
     MessageParcel data;
     MessageParcel reply;
+    if (!data.WriteInterfaceToken(DEVICE_CONTROL_CALLBACK_DESCRIPTOR)) {
+        USB_HILOGE(MODULE_USB_SERVICE, "%{public}s: write interface token failed", __func__);
+        return;
+    }
     UsbDevice eventDevice(device);
     if (!eventDevice.Marshalling(data)) {
         USB_HILOGE(MODULE_USB_SERVICE, "marshal dynamic control event device failed");

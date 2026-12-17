@@ -351,6 +351,7 @@ public:
     int SendRequest(uint32_t code, MessageParcel &data, MessageParcel &reply, MessageOption &option) override
     {
         lastCode = code;
+        lastToken = data.ReadInterfaceToken();
         UsbDevice *device = UsbDevice::Unmarshalling(data);
         if (device != nullptr) {
             lastSerial = device->GetmSerial();
@@ -363,6 +364,7 @@ public:
     }
 
     uint32_t lastCode = 0;
+    std::u16string lastToken;
     std::string lastSerial;
     int32_t lastAuthorizeStatus = -1;
     bool lastAttached = false;
@@ -1078,6 +1080,7 @@ HWTEST_F(UsbDynamicControlServiceTest, UsbDynamicControlService_Callbacks, TestS
     device->SetAuthorizeStatus(DISABLED);
     service_->NotifyDeviceControlEvent(*device, true);
     EXPECT_EQ(remote->sendCount, 1);
+    EXPECT_TRUE(remote->lastToken == std::u16string(u"ohos.edm.UsbDeviceControlCallback"));
     EXPECT_EQ(remote->lastCode, static_cast<uint32_t>(DEVICE_CONTROL_EVENT_CODE));
     EXPECT_EQ(remote->lastAuthorizeStatus, static_cast<int32_t>(DISABLED));
     EXPECT_TRUE(remote->lastAttached);
