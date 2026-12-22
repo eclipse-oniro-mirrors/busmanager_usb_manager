@@ -2153,6 +2153,7 @@ ohos_fuzztest("UsbMgrDeviceControlCallbackFuzzTest") {
     "hilog:libhilog",
     "ipc:ipc_core",
     "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
     "selinux_adapter:librestorecon",
   ]
 
@@ -2194,6 +2195,7 @@ ohos_fuzztest("UsbMgrDynamicControlParamFuzzTest") {
     "hilog:libhilog",
     "ipc:ipc_core",
     "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
     "selinux_adapter:librestorecon",
   ]
 
