@@ -47,6 +47,7 @@
 #include "usb_api_metrics.h"
 using namespace OHOS;
 using namespace OHOS::USB;
+using namespace OHOS::HiviewDFX;
 using namespace OHOS::HDI::Usb::V1_0;
 using namespace OHOS::HDI::Usb::V1_2;
 
@@ -258,10 +259,10 @@ static UsbSrvClient &g_usbClient = UsbSrvClient::GetInstance();
 static void ReportNapiOperationFaultSysEvent(const std::string &operationType, int32_t failReason,
     const std::string &failDescription)
 {
-    std::string processName = getprogname() != nullptr ? getprogname() : "";
+    std::string processName = program_invocation_short_name != nullptr ? program_invocation_short_name : "";
     std::string opName = processName + ":" + operationType;
-    int32_t ret = OHOS::HiviewDFX::HiSysEventWrite(OHOS::HiviewDFX::HiSysEvent::Domain::USB, "OPERATION_FAULT",
-        OHOS::HiviewDFX::HiSysEvent::EventType::FAULT, "OPERATION_TYPE_NAME", opName,
+    int32_t ret = HiSysEventWrite(HiSysEvent::Domain::USB, "OPERATION_FAULT",
+        HiSysEvent::EventType::FAULT, "OPERATION_TYPE_NAME", opName,
         "FAIL_REASON", failReason, "FAIL_DESCRIPTION", failDescription);
     if (ret != UEC_OK) {
         USB_HILOGE(MODULE_USB_NAPI, "HiSysEventWrite OPERATION_FAULT failed ret: %{public}d", ret);
