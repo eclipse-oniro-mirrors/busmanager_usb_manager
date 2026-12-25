@@ -42,10 +42,12 @@
 #include "usb_accessory.h"
 #include "hitrace_meter.h"
 #include "hdf_base.h"
+#include "hisysevent.h"
 #include "struct_parcel.h"
 #include "usb_api_metrics.h"
 using namespace OHOS;
 using namespace OHOS::USB;
+using namespace OHOS::HiviewDFX;
 using namespace OHOS::HDI::Usb::V1_0;
 using namespace OHOS::HDI::Usb::V1_2;
 
@@ -253,6 +255,19 @@ static void CtoJSUSBAccessory(const napi_env &env, napi_value &obj, const USBAcc
 }
 
 static UsbSrvClient &g_usbClient = UsbSrvClient::GetInstance();
+
+static void ReportNapiOperationFaultSysEvent(const std::string &operationType, int32_t failReason,
+    const std::string &failDescription)
+{
+    std::string processName = program_invocation_short_name != nullptr ? program_invocation_short_name : "";
+    std::string opName = processName + ":" + operationType;
+    int32_t ret = HiSysEventWrite(HiSysEvent::Domain::USB, "OPERATION_FAULT",
+        HiSysEvent::EventType::FAULT, "OPERATION_TYPE_NAME", opName,
+        "FAIL_REASON", failReason, "FAIL_DESCRIPTION", failDescription);
+    if (ret != UEC_OK) {
+        USB_HILOGE(MODULE_USB_NAPI, "HiSysEventWrite OPERATION_FAULT failed ret: %{public}d", ret);
+    }
+}
 
 /* ============================================= Parsers ============================================= */
 // js to c
@@ -1653,6 +1668,9 @@ static napi_value PipeClaimInterface(napi_env env, napi_callback_info info)
 
     int32_t ret = pipe.ClaimInterface(interface, isForce);
     USB_HILOGD(MODULE_USB_NAPI, "pipe call ClaimInterface ret: %{public}d", ret);
+    if (ret != UEC_OK) {
+        ReportNapiOperationFaultSysEvent("ClaimInterface", ret, "ClaimInterface failed");
+    }
     napi_value result;
     napi_create_int32(env, ret, &result);
 
@@ -1818,6 +1836,9 @@ static napi_value PipeReleaseInterface(napi_env env, napi_callback_info info)
     ParseInterfaceObj(env, obj2, interface);
     int32_t ret = pipe.ReleaseInterface(interface);
     USB_HILOGD(MODULE_USB_NAPI, "pipe call PipeReleaseInterface ret: %{public}d", ret);
+    if (ret != UEC_OK) {
+        ReportNapiOperationFaultSysEvent("ReleaseInterface", ret, "ReleaseInterface failed");
+    }
     napi_value result;
     napi_create_int32(env, ret, &result);
 
@@ -1852,6 +1873,9 @@ static napi_value PipeSetInterface(napi_env env, napi_callback_info info)
     UsbInterface interface;
     ParseInterfaceObj(env, interfaceObj, interface);
     int32_t ret = g_usbClient.SetInterface(pipe, interface);
+    if (ret != UEC_OK) {
+        ReportNapiOperationFaultSysEvent("SetInterface", ret, "SetInterface failed");
+    }
     napi_value result;
     napi_create_int32(env, ret, &result);
 
@@ -1886,6 +1910,9 @@ static napi_value PipeSetConfiguration(napi_env env, napi_callback_info info)
     ParseConfigObj(env, configObj, config);
 
     int32_t ret = g_usbClient.SetConfiguration(pipe, config);
+    if (ret != UEC_OK) {
+        ReportNapiOperationFaultSysEvent("SetConfiguration", ret, "SetConfiguration failed");
+    }
     napi_value result;
     napi_create_int32(env, ret, &result);
 
@@ -1948,7 +1975,10 @@ static napi_value PipeGetFileDescriptor(napi_env env, napi_callback_info info)
 
     int32_t fd = -1;
     napi_value result;
-    g_usbClient.GetFileDescriptor(pipe, fd);
+    int32_t ret = g_usbClient.GetFileDescriptor(pipe, fd);
+    if (ret != UEC_OK) {
+        ReportNapiOperationFaultSysEvent("GetFileDescriptor", ret, "GetFileDescriptor failed");
+    }
     napi_create_int32(env, fd, &result);
 
     return result;
@@ -1971,6 +2001,7 @@ static auto g_controlTransferExecute = [](napi_env env, void *data) {
         ret = asyncContext->pipe.ControlTransfer(tctrl, bufferData);
         if (ret != UEC_OK) {
             USB_HILOGE(MODULE_USB_NAPI, "ControlTransferExecute failed");
+            ReportNapiOperationFaultSysEvent("ControlTransfer", ret, "ControlTransfer failed");
             break;
         }
 
@@ -2178,6 +2209,7 @@ static auto g_usbControlTransferExecute = [](napi_env env, void *data) {
         ret = asyncContext->pipe.UsbControlTransfer(tctrl, bufferData);
         if (ret != UEC_OK) {
             USB_HILOGE(MODULE_USB_NAPI, "ControlTransferExecute failed");
+            ReportNapiOperationFaultSysEvent("UsbControlTransfer", ret, "UsbControlTransfer failed");
             break;
         }
 
@@ -2386,6 +2418,7 @@ static auto g_bulkTransferExecute = [](napi_env env, void *data) {
         ret = asyncContext->pipe.BulkTransfer(asyncContext->endpoint, bufferData, asyncContext->timeOut);
         if (ret != UEC_OK) {
             USB_HILOGE(MODULE_USB_NAPI, "BulkTransferExecute failed");
+            ReportNapiOperationFaultSysEvent("BulkTransfer", ret, "BulkTransfer failed");
             break;
         }
 
